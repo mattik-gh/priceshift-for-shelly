@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Asetusten muuttaminen HTTP-pyynnöllä (r=w)
  *
  * Ulkoinen järjestelmä voi muuttaa ohjauksen asetuksia nimetyillä parametreilla tuntematta tallennusmuotoa:
@@ -57,6 +62,12 @@ describe('asetusten muuttaminen HTTP-pyynnöllä (r=w)', () => {
     assert.equal(write(sim, 'i=0&en=1'), 204);
     assert.equal(sim.cfg(0).en, 1);
     assert.equal(sim.relays[0], true);
+  });
+
+  test('lähdöt: virtuaalinen kytkin 6000 + numero (v11)', () => {
+    const sim = boot({ start: START, booleans: [200] });
+    assert.equal(write(sim, 'i=0&o=0,6200'), 204);
+    assert.deepEqual([...sim.status(0).ci.o], [0, 6200]);
   });
 
   test('lähdöt: lista korvataan, pilkku kelpaa myös koodattuna, tyhjä arvo poistaa lähdöt', () => {
@@ -160,6 +171,9 @@ describe('asetusten muuttaminen HTTP-pyynnöllä (r=w)', () => {
     ['lähtö desimaalina', 'i=0&o=1.5'],
     ['lähtö negatiivinen', 'i=0&o=-1'],
     ['viisi lähtöä', 'i=0&o=0,1,2,3,4'],
+    ['lähtö liian suuri (v11: virtuaaliset 8000-6999)', 'i=0&o=10000'],
+    ['lähtö varatulla alueella 7000-9999 (v11)', 'i=0&o=0,7000'],
+    ['lähtö varatulla alueella 8000 (v11)', 'i=0&o=8200'],
     ['pakko-ohjatut tunnit liian lyhyt', 'i=0&f=' + '-'.repeat(23)],
     ['pakko-ohjatut tunnit liian pitkä', 'i=0&f=' + '-'.repeat(25)],
     ['pakko-ohjatuissa tunneissa väärä merkki', 'i=0&f=' + '-'.repeat(23) + 'x'],
@@ -170,11 +184,11 @@ describe('asetusten muuttaminen HTTP-pyynnöllä (r=w)', () => {
   ]) {
     test(`virheellinen pyyntö hylätään eikä mitään kirjoiteta: ${what}`, () => {
       const sim = boot({ start: START, inst: { mode: 2, m2: { p: 24, c: 2 } } });
-      const before = sim.kvs.get('porssisahko-1');
+      const before = sim.kvs.get('priceshift-1');
       const writes = countWrites(sim);
       assert.equal(write(sim, query), 400);
       assert.equal(writes.n, 0);
-      assert.equal(sim.kvs.get('porssisahko-1'), before);
+      assert.equal(sim.kvs.get('priceshift-1'), before);
     });
   }
 
@@ -188,10 +202,10 @@ describe('asetusten muuttaminen HTTP-pyynnöllä (r=w)', () => {
   test('pyyntö ei muuta version 3.x asetuksia eikä yleisiä asetuksia', () => {
     const sim = boot({ start: START, inst: { mode: 2, m2: { p: 24, c: 2 } }, common: { names: ['Varaaja', '-', '-'] } });
     const old = sim.kvs.get('porssi-1');
-    const common = sim.kvs.get('porssisahko');
+    const common = sim.kvs.get('priceshift');
     assert.equal(write(sim, 'i=0&m2.c=9'), 204);
     assert.equal(sim.kvs.get('porssi-1'), old);
-    assert.equal(sim.kvs.get('porssisahko'), common);
+    assert.equal(sim.kvs.get('priceshift'), common);
   });
 
   test('käsiohjauksen tila: m0.c vaihtaa tilan, myös muiden asetusten kanssa samassa pyynnössä', () => {

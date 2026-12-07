@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Käyttöliittymän ja laitekoodin vastaavuus.
  *
  * Tilasivu (src/statics/tab-status.js) laskee itse, mitkä tunnit ohjataan päälle,
@@ -263,9 +268,9 @@ describe('tilasivun hintakaavio', () => {
 
     const html = elements['s-g'].innerHTML;
     //Ohjaus on omana palkkinaan pylväiden alla: yksi lohko jokaista pylvästä kohti
-    const cells = [...(html.match(/<div class="gs">(.*?)<\/div>/s) || ['', ''])[1].matchAll(/<i class="([^"]*)"(?: title="([^"]*)")?><\/i>/g)];
-    const strip = cells.map(m => m[1].split(' '));
-    const bars = [...html.matchAll(/<i class="([^"]*)" style="height:([\d.]+)%;--f:([\d.]+)%" title="([^"]*)"><\/i>/g)]
+    const cells = [...(html.match(/<div class="gs">(.*?)<\/div>/s) || ['', ''])[1].matchAll(/<i(?: class="([^"]*)")?(?: data-t="([^"]*)")?><\/i>/g)];
+    const strip = cells.map(m => (m[1] || '').split(' '));
+    const bars = [...html.matchAll(/<i class="([^"]*)" style="height:([\d.]+)%;--f:([\d.]+)%" data-t="([^"]*)"><\/i>/g)]
       .map((m, i) => ({ on: (strip[i] || []).includes('on'), edge: (strip[i] || []).filter(c => c === 'l' || c === 'r').join(''), tip: (cells[i] || [])[2], active: m[1].split(' ').includes('a'), height: Number(m[2]), fee: Number(m[3]), title: m[4] }));
     assert.equal(strip.length, bars.length, 'ohjauspalkissa on lohko jokaiselle pylväälle');
     const rows = (elements['s-pa'].innerHTML + elements['s-pb'].innerHTML).split('<tr style=').slice(1).map(r => /&#x2714;/.test(r));
@@ -360,6 +365,44 @@ describe('tilasivun hintakaavio', () => {
     assert.equal(chart(sim).total, '(0h)');
   });
 
+  test('kytkentäaika yhteensä ottaa ohjausminuutit huomioon (tuntitarkkuus)', () => {
+    //Päällä kello 03-05 ja 23-24, ohjausminuutit 30: skripti pitää jokaisen tunnin päällä 30 min
+    const price = (e, d) => [3, 4, 23].includes(d.getHours()) ? 1 : 10;
+    let c = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 30 }, price }));
+    assert.equal(c.bars.filter(b => b.on).length, 3, 'kaavio näyttää suunnitellut tunnit');
+    assert.equal(c.total, '(1h 30min)');
+
+    //Käänteinen: lähtö on päällä 21 kokonaista tuntia ja kolmesta tunnista loput 30 min
+    c = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 30, i: 1 }, price }));
+    assert.equal(c.total, '(22h 30min)');
+
+    //15 min tarkkuudella ohjausminuutteja ei käytetä (kuten skriptissä)
+    c = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 30, q: 1 }, price }));
+    assert.equal(c.total, '(3h)');
+  });
+
+  test('ohjauspalkin vihje ottaa ohjausminuutit huomioon (tuntitarkkuus)', () => {
+    //Päällä kello 03-05 ja 23-24, ohjausminuutit 30: jokainen tunti on oma jaksonsa, päällä tunnin alusta 30 min
+    const price = (e, d) => [3, 4, 23].includes(d.getHours()) ? 1 : 10;
+    let bars = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 30 }, price })).bars;
+    assert.equal(bars[3].tip, 'Ohjaus päällä 03:00 - 03:30 (30min)');
+    assert.equal(bars[4].tip, 'Ohjaus päällä 04:00 - 04:30 (30min)');
+    assert.equal(bars[23].tip, 'Ohjaus päällä 23:00 - 23:30 (30min)');
+    assert.equal(bars[3].edge + bars[4].edge, 'lrlr', 'tunnit erillisinä lohkoina');
+
+    //Alle 10 minuuttia: minuutit kahdella numerolla
+    bars = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 5 }, price })).bars;
+    assert.equal(bars[3].tip, 'Ohjaus päällä 03:00 - 03:05 (5min)');
+
+    //Käänteinen: palkki näyttää kokonaiset tunnit kuten ennen
+    bars = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 30, i: 1 }, price })).bars;
+    assert.equal(bars[0].tip, 'Ohjaus päällä 00:00 - 03:00 (3h)');
+
+    //15 min tarkkuudella ohjausminuutteja ei käytetä
+    bars = chart(boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 5 }, m: 30, q: 1 }, price })).bars;
+    assert.equal(bars[12].tip, 'Ohjaus päällä 03:00 - 05:00 (2h)');
+  });
+
   test('limittäiset omat jaksot lasketaan kytkentäaikaan vain kerran', () => {
     //Jaksot 00-06 ja 03-09, kummastakin 3 halvinta tuntia: tunnit 3, 4 ja 5 ovat halvimmat molemmissa
     const sim = boot({ start: '2026-10-06T10:20:00', inst: { mode: 2, m2: { p: -2, ps: 0, pe: 6, ps2: 3, pe2: 9, c: 3, c2: 3 } }, price: (e, d) => [3, 4, 5].includes(d.getHours()) ? 1 : 10 });
@@ -393,7 +436,7 @@ describe('tilasivun hintakaavio', () => {
     function line(inst) {
       const html = chart(boot({ start: '2026-10-06T10:20:00', inst, price })).html;
       //Rivi jätetään kokonaan pois, kun näytettävää jaksoa ei ole
-      const cells = [...(html.match(/<div class="gp">(.*?)<\/div>/s) || ['', ''])[1].matchAll(/<i(?: class="([dl])" title="([^"]*)")?><\/i>/g)];
+      const cells = [...(html.match(/<div class="gp">(.*?)<\/div>/s) || ['', ''])[1].matchAll(/<i(?: class="([dl])" data-t="([^"]*)")?><\/i>/g)];
       return { kinds: cells.map(m => m[1] || '-').join(''), tip: (i) => cells[i][2] };
     }
 
@@ -496,7 +539,7 @@ describe('tilasivun päivän valinta (tänään / huomenna)', () => {
     assert.equal(p.elements['s-d0'].className, 'sel');
     assert.equal(p.elements['s-d1'].className, '');
     assert.equal(p.avg(), '3.00');
-    assert.match(p.elements['s-g'].innerHTML, /title="00:00 - ohjaus päällä&#10;3\.00 c\/kWh/);
+    assert.match(p.elements['s-g'].innerHTML, /data-t="00:00 - ohjaus päällä&#10;3\.00 c\/kWh/);
   });
 
   test('Huomenna-painike vaihtaa kaavion, tunnusluvut ja taulukon', () => {
@@ -506,7 +549,7 @@ describe('tilasivun päivän valinta (tänään / huomenna)', () => {
     assert.equal(p.elements['s-d1'].className, 'sel');
     assert.equal(p.elements['s-d0'].className, '');
     assert.equal(p.avg(), '7.00');
-    assert.match(p.elements['s-g'].innerHTML, /title="00:00 - ohjaus pois&#10;7\.00 c\/kWh/);
+    assert.match(p.elements['s-g'].innerHTML, /data-t="00:00 - ohjaus pois&#10;7\.00 c\/kWh/);
     assert.ok(!p.elements['s-g'].innerHTML.includes('class=" a"'), 'huomisessa ei ole kuluvaa jaksoa');
 
     p.elements['s-d0'].onclick();
@@ -576,6 +619,42 @@ describe('tilasivun ohjausennuste vastaa laitteen ohjausta: kausisiirto (v10)', 
     compareDay('2026-10-06', CHEAP, { tt: 1 });
     compareDay('2026-11-03', { mode: 1, m1: { l: 6 } }, { tt: 1 });
     compareDay('2027-01-01', CHEAP, { tt: 1 });
+  });
+
+  test('v11: päivämaksun viikonpäivät: ma-pe ilman kautta ja kaudella, viikonloppu ja vapaat päivät', () => {
+    compareDay('2026-11-06', CHEAP, { wd: 62, ds: 6 });
+    compareDay('2026-11-07', CHEAP, { wd: 62, ds: 6 });
+    compareDay('2026-11-08', CHEAP, { tt: 1, wd: 62 });
+    compareDay('2026-11-03', { mode: 1, m1: { l: 6 } }, { tt: 1, wd: 62 });
+    compareDay('2026-11-08', CHEAP, { wd: 1 + 8 });
+    compareDay('2026-11-04', CHEAP, { wd: 1 + 8 + 128 });
+  });
+
+  test('v11: talviajan tunnit (wd:n bitti 7): kesä, talvi ja kellonsiirtopäivät', () => {
+    compareDay('2026-07-07', CHEAP, { wd: 62 + 128, ds: 7, de: 23 });
+    compareDay('2026-11-03', CHEAP, { wd: 62 + 128, ds: 7, de: 23 });
+    //Kellonsiirtopäivät (23 tai 25 tuntia): käyttöliittymän siirtomaksu jokaiselle laitteen hintariville
+    const { feeAt } = uiShared();
+    for (const [day, common] of [['2026-10-25', { wd: 255, ds: 1, de: 23 }], ['2027-03-28', { wd: 255, ds: 7, de: 23 }], ['2027-03-28', { wd: 255, ds: 1, de: 3 }], ['2026-10-25', { wd: 127, ds: 1, de: 23 }]]) {
+      const c = Object.assign({ vat: 0, day: 3, night: 1 }, common);
+      const sim = boot({ start: `${day}T10:00:00`, price: () => 10, common: c });
+      const st = sim.status(0);
+      const ui = sim.rows(0).map((r, i) => feeAt(st.c, new Date((st.s.p[0].st + i * 3600) * 1000)));
+      assert.deepEqual(ui, sim.rows(0).map(r => Math.round((r[1] - 10) * 100) / 100), `${day} ${JSON.stringify(common)}`);
+    }
+    compareDay('2026-07-07', { mode: 2, q: 1, m2: { p: 24, c: 8 } }, { wd: 255, ds: 7, de: 23 });
+  });
+
+  test('v11: muiden päivien omat maksut (dw, nw): viikonloppu ja arkipäivä, myös kellonsiirtopäivä', () => {
+    compareDay('2026-11-07', CHEAP, { wd: 62, dw: 4, nw: 0.5 });
+    compareDay('2026-11-06', CHEAP, { wd: 62, dw: 4, nw: 0.5 });
+    compareDay('2026-11-08', CHEAP, { tt: 1, wd: 126, dw: 3, nw: 2 });
+    const { feeAt } = uiShared();
+    const c = { vat: 0, day: 3, night: 1, wd: 62 + 128, ds: 1, de: 23, dw: 2, nw: 0.5 };
+    const sim = boot({ start: '2026-10-25T10:00:00', price: () => 10, common: c });
+    const st = sim.status(0);
+    const ui = sim.rows(0).map((r, i) => feeAt(st.c, new Date((st.s.p[0].st + i * 3600) * 1000)));
+    assert.deepEqual(ui, sim.rows(0).map(r => Math.round((r[1] - 10) * 100) / 100));
   });
 
   test('omat kellonajat ja kausi', () => {

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Collects the texts of the user interface that need a translation (see t() and tr() in src/statics/s.js)
  * - JavaScript: t("text"), t("text", "context") and t`text ${value}`
  * - HTML: text nodes (context from attribute data-t of the parent) and values of buttons
@@ -59,7 +64,8 @@ function fromHtml(src) {
 
   src = src.replace(/<!--[\s\S]*?-->/g, "").replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<!DOCTYPE[^>]*>/, "");
 
-  for (const m of src.matchAll(/<(\/?)([a-z0-9]+)([^>]*)>|([^<]+)/g)) {
+  //v11: a > inside a quoted attribute (for example onclick="...()=>...") does not end the tag (as in the browser)
+  for (const m of src.matchAll(/<(\/?)([a-z0-9]+)((?:"[^"]*"|'[^']*'|[^>"'])*)>|([^<]+)/g)) {
     if (m[4] !== undefined) {
       const text = decode(m[4]).trim();
       const ctx = stack.length ? stack[stack.length - 1] : "";

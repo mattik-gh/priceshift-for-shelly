@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Kaksikielinen käyttöliittymä (suomi/englanti)
  *
  * Tekstit ovat koodissa suomeksi ja käännökset tiedostossa src/statics/en.js.
@@ -14,7 +19,8 @@ const vm = require('node:vm');
 const { boot } = require('./helpers');
 
 //Tekstit, joita ei käännetä (samat molemmilla kielillä)
-const SAME = ['Pörssisähkö', 'Ohjaus #1', 'FI', 'EN', '· © Jussi Isotalo (', 'jisotalo.fi', 'Latvia', 'c/kWh', '(c/kWh)', 'min', 'h'];
+const SAME = ['PriceShift', 'Ohjaus #1', 'FI', 'EN', 'c/kWh', '(c/kWh)', 'min', 'h',
+  'Elering', 'Energy-Charts'];
 const needed = (key) => /[a-zäö]/i.test(key) && !SAME.includes(key) && !/^\d+h$/.test(key);
 
 describe('käännökset (en.js)', () => {
@@ -23,7 +29,7 @@ describe('käännökset (en.js)', () => {
 
   it('tekstejä löytyy jokaisesta käyttöliittymän tiedostosta', () => {
     const files = [...new Set(keys.map(x => x.file))];
-    assert.deepEqual(files, ['index.html', 's.js', 'tab-config.html', 'tab-config.js', 'tab-history.html', 'tab-history.js', 'tab-status.html', 'tab-status.js']);
+    assert.deepEqual(files, ['index.html', 's.js', 'tab-config-ext.js', 'tab-config.html', 'tab-config.js', 'tab-history.html', 'tab-history.js', 'tab-status.html', 'tab-status.js']);
     assert.ok(keys.length > 150, `tekstejä ${keys.length}`);
   });
 
@@ -51,6 +57,8 @@ describe('käännökset (en.js)', () => {
       ['Yksi', 'Kaksi|paikka', 'Arvo %s ja %s']);
     assert.deepEqual(fromHtml('<!-- pois --><td data-t="rivi">Tila</td><td><input type="text"> min <b>Lihava</b></td><input type="button" value="Nappi"><script>t("ei")</script>'),
       ['Tila|rivi', 'min', 'Lihava', 'Nappi']);
+    //v11: > lainausmerkeissä olevan attribuutin sisällä ei pääty tagiin
+    assert.deepEqual(fromHtml(`<a onclick="setTimeout(()=>x(),9)">Linkki</a>`), ['Linkki']);
   });
 });
 
@@ -87,7 +95,7 @@ describe('asetussivun ohjeet', () => {
 
   it('ohjeet ovat rivin nimen takana, eivät näkyvissä kentän vieressä', () => {
     const hints = [...html.matchAll(/<b class="ph" tabindex="0">([^<]+)<span>(.*?)<\/span><\/b>/g)];
-    assert.equal(hints.length, 17);
+    assert.equal(hints.length, 18);
     //Jokaisella ohjeella on teksti
     assert.deepEqual(hints.filter(m => !m[2].replace(/<[^>]*>/g, '').trim()).map(m => m[1]), []);
     //Hinnan tarkkuuden mukaan vaihtuvat ohjeet: kolme vaihtoehtoa, joista tyylisääntö näyttää yhden (ks. data-r)
@@ -209,13 +217,13 @@ describe('käännösfunktiot (s.js)', () => {
     const fi = uiShared().drawChart(10, items, 3600);
     const en = uiShared('en').drawChart(10, items, 3600);
 
-    assert.ok(fi.includes('title="00:00 - ohjaus päällä&#10;5.00 c/kWh (energia 3.00 + siirto 2.00)"'));
-    assert.ok(fi.includes('title="Ohjaus päällä 00:00 - 01:00 (1h)"'));
-    assert.ok(en.includes('title="00:00 - output on&#10;5.00 c/kWh (energy 3.00 + transfer 2.00)"'));
-    assert.ok(en.includes('title="01:00 - output off&#10;6.00 c/kWh (energy 4.00 + transfer 2.00)"'));
-    assert.ok(en.includes('title="Output on 00:00 - 01:00 (1h)"'));
+    assert.ok(fi.includes('data-t="00:00 - ohjaus päällä&#10;5.00 c/kWh (energia 3.00 + siirto 2.00)"'));
+    assert.ok(fi.includes('data-t="Ohjaus päällä 00:00 - 01:00 (1h)"'));
+    assert.ok(en.includes('data-t="00:00 - output on&#10;5.00 c/kWh (energy 3.00 + transfer 2.00)"'));
+    assert.ok(en.includes('data-t="01:00 - output off&#10;6.00 c/kWh (energy 4.00 + transfer 2.00)"'));
+    assert.ok(en.includes('data-t="Output on 00:00 - 01:00 (1h)"'));
     //Rakenne on sama kielestä riippumatta
-    assert.equal(fi.replace(/title="[^"]*"/g, ''), en.replace(/title="[^"]*"/g, ''));
+    assert.equal(fi.replace(/data-t="[^"]*"/g, ''), en.replace(/data-t="[^"]*"/g, ''));
   });
 });
 
@@ -245,13 +253,13 @@ describe('tilasivun alatunniste', () => {
     assert.deepEqual(res.rows, [
       'Käynnistetty AIKA, käynnissä 1.5 päivää.',
       'Muistia käytössä 7.9 kt, suurin käyttö 18.5 kt (käytettävissä 25.2 kt).',
-      `Versio ${sim.status(0).s.v} (@mattik-gh), perustuu versioon 3.4.0 (jisotalo.fi)`
+      `PriceShift ${sim.status(0).s.v} (@mattik-gh), perustuu shelly-porssisahko 3.4.0 (© Jussi Isotalo)`
     ]);
     assert.match(sim.status(0).s.v, /^\d+\.\d+\.\d+$/);
     assert.match(res.html, /href="https:\/\/github.com\/mattik-gh"/);
     assert.match(res.html, /href="https:\/\/jisotalo.fi"/);
     //Kapealla sivulla rivi katkeaa näiden osien edestä
-    assert.deepEqual([...res.html.matchAll(/<span>(.*?)<\/span>/g)].map(m => m[1].replace(/<[^>]*>/g, '')), ['käynnissä 1.5 päivää.', '(käytettävissä 25.2 kt).', 'perustuu versioon 3.4.0 (jisotalo.fi)']);
+    assert.deepEqual([...res.html.matchAll(/<span>(.*?)<\/span>/g)].map(m => m[1].replace(/<[^>]*>/g, '')), ['käynnissä 1.5 päivää.', '(käytettävissä 25.2 kt).', 'perustuu shelly-porssisahko 3.4.0 (© Jussi Isotalo)']);
   });
 
   it('englanniksi', () => {
@@ -261,7 +269,7 @@ describe('tilasivun alatunniste', () => {
     assert.deepEqual(res.rows, [
       'Started at AIKA, uptime 0.0 days.',
       'Memory in use 7.9 kB, peak 18.5 kB (available 25.2 kB).',
-      `Version ${sim.status(0).s.v} (@mattik-gh), based on version 3.4.0 (jisotalo.fi)`
+      `PriceShift ${sim.status(0).s.v} (@mattik-gh), based on shelly-porssisahko 3.4.0 (© Jussi Isotalo)`
     ]);
   });
 

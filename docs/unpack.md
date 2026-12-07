@@ -1,18 +1,22 @@
-# Hintojen ja historian purku ulkoisessa ohjelmassa
+# Unpacking the prices and the history in an external program
 
-Versiossa 10 hinnat ja historia palautetaan HTTP-rajapinnasta pakattuina base64-merkkijonoina: hinnat tilan lukemisen (`?r=s`) kentässä `p`, historia omalla pyynnöllään (`?r=h`). Versio 3.4.0 palautti ne taulukoina. Muutoksen syy on laitteen muisti: 15 minuutin hinnat kahdelta päivältä eivät mahtuisi laitteen muistiin taulukoina, eikä laite voi muodostaa purettua vastausta ilman, että sivun lataus veisi muistin loppumisen rajalle (ks. [vertailu-3.4.0.md](vertailu-3.4.0.md)).
+Suomeksi: [unpack.fi.md](unpack.fi.md)
 
-Alla on valmiit funktiot, joilla ulkoinen ohjelma voi purkaa pakatut 15 minuutin hintatiedot riveiksi `[aika, hinta]` ja tarvittaessa laskea niistä edelleen 30 tai 60 minuutin keskiarvot. 60 minuutin keskiarvot vastaavat version 3.4.0 muotoa. Historian purkuun on oma funktionsa. Koodi on JavaScriptiä ja toimii sellaisenaan selaimessa ja Node.js:ssä. Samat funktiot on helppo kirjoittaa muillekin kielille.
+In PriceShift, the prices and the history are returned by the HTTP interface as packed base64 strings: the prices in the field `p` of the status (`?r=s`), the history with its own request (`?r=h`). Version 3.4.0 returned them as arrays. The reason for the change is the memory of the device: the 15-minute prices of two days would not fit into the memory of the device as arrays, and the device cannot build an unpacked answer without the page load taking the memory to the edge of running out (see [vertailu-3.4.0.md](vertailu-3.4.0.md), in Finnish).
 
-Funktiot testataan automaattisesti skriptiä vasten (`test/unpack-doc.test.js`), joten ne pysyvät yhtäpitävinä skriptin oman laskennan kanssa.
+Below are ready functions with which an external program can unpack the packed 15-minute prices to rows `[time, price]` and, if needed, count 30- or 60-minute averages of them. The 60-minute averages are the same as the format of version 3.4.0. The history has a function of its own. The code is JavaScript and works as it is in a browser and in Node.js. The same functions are easy to write in other languages too.
 
-## Pakatut muodot
+The functions are tested automatically against the script (`test/unpack-doc.test.js`), so they stay consistent with the script's own calculation.
 
-**Hinnat** (`p[0]` tänään, `p[1]` huomenna): 3 tavua per hintajakso, kokonaisluku `tavu0 << 16 | tavu1 << 8 | tavu2` miinus 8 388 608. Luku on pörssihinta ilman veroja yksikössä 0,01 EUR/MWh (= 0,001 c/kWh). Jakson alkuhetki on `s.p[n].st` (Unix-aikaleima) ja pituus `s.p[n].sl` sekunteina (900 = 15 min). Hintaan lisätään ALV vain, jos hinta on positiivinen, ja siirtomaksu kellonajan mukaan: päivä klo 07-22, yö klo 22-07. ALV ja siirtomaksut ovat yleisissä asetuksissa `c.vat`, `c.day` ja `c.night`.
+## Packed formats
 
-**Historia** (`?r=h`): 4 tavua per rivi. Kolme ensimmäistä tavua ovat minuutit hetkestä 8.6.2019 (26 000 000 minuuttia Unix-ajan alusta), neljännen tavun bitti 4 on ohjaus (1 = päälle) ja alimmat neljä bittiä tilan numero (sama kuin `si.st`). Jos rivi on kirjattu ennen kuin laite on saanut kellonajan, minuuttikenttä sisältää minuutit laitteen käynnistyksestä (alle 100 000), eikä aikaa tiedetä.
+**Prices** (`p[0]` today, `p[1]` tomorrow): 3 bytes for each price period, the integer `byte0 << 16 | byte1 << 8 | byte2` minus 8 388 608. The number is the spot price without taxes in the unit 0.01 EUR/MWh (= 0.001 c/kWh). The start of the period is `s.p[n].st` (Unix timestamp) and the length `s.p[n].sl` in seconds (900 = 15 min). VAT is added to the price only if the price is positive. The transfer fee is added by the common settings: VAT `c.vat`, day fee `c.day` and other-time fee `c.night`, hours of the day fee `c.ds`-`c.de`, transfer product and season `c.tt`, `c.ss` and `c.se`, days of the week `c.wd` and the fees of the other days `c.dw` and `c.nw`. Without these settings the day fee applies every day 07-22 as in version 3.4.0.
 
-## Funktiot
+**History** (`?r=h`): 4 bytes for each row. The first three bytes are the minutes from 8.6.2019 (26 000 000 minutes from the start of Unix time), bit 4 of the fourth byte is the control (1 = on) and the lowest four bits the number of the state (the same as `si.st`). If the row was written before the device got the clock time, the minute field has the minutes from the start of the device (under 100 000), and the time is not known.
+
+**Packed answer of the price proxy** (`f=p`, see [proxy/README.md](../proxy/README.md#interface-own-proxy)): `1;<clock of the proxy>;<source and area>;<time when fetched from the source>;<start>;<length of a period>;<prices base64>`. The prices are in the same format as above, so they are unpacked with the same function when the fields are given to it (see Use).
+
+## Functions
 
 ```js
 /**
@@ -25,12 +29,19 @@ Funktiot testataan automaattisesti skriptiä vasten (`test/unpack-doc.test.js`),
  * @param {number} vat state.c.vat - VAT [%] (added only to positive prices)
  * @param {number} day state.c.day - day transfer fee [c/kWh]
  * @param {number} night state.c.night - night transfer fee [c/kWh]
- * @param {object} [c] state.c - transfer product and its days and hours (tt, ss, se, ds, de; new in version 10).
+ * @param {object} [c] state.c - transfer product and its days and hours (tt, ss, se, ds, de, wd; not in version 3.4.0,
+ *   wd not in version 10.0.0, dw and nw new in version 11).
  *   Without it: day fee every day 07-22, as in version 3.4.0
  * @returns {Array<[number, number]>} rows [epoch, price c/kWh]
  */
 function unpackPrices(packed, start, slot, vat, day, night, c = {}) {
   const tt = c.tt ?? 0, ss = c.ss ?? 1101, se = c.se ?? 331, ds = c.ds ?? 7, de = c.de ?? 22;
+  // Days of the week of the day fee as bits (bit 0 = Sunday ... bit 6 = Saturday, as Date.getDay()).
+  // Without it (version 10.0.0): seasonal transfer Monday...Saturday, time-of-day transfer every day.
+  // Bit 7: ds and de are hours in winter time, in summer time one hour later in the clock
+  const wd = c.wd ?? (tt ? 126 : 127);
+  // Own day and other-time fees of the other days (not in wd), if they are set (null or missing = the other-time fee all day)
+  const dw = c.dw ?? null, nw = c.nw ?? null;
 
   const raw = atob(packed);
   const rows = [];
@@ -40,13 +51,15 @@ function unpackPrices(packed, start, slot, vat, day, night, c = {}) {
     const price = ((raw.charCodeAt(i) << 16 | raw.charCodeAt(i + 1) << 8 | raw.charCodeAt(i + 2)) - 8388608) / 100 / 10;
     const epoch = start + (i / 3) * slot;
     const date = new Date(epoch * 1000);
-    const hour = date.getHours();
-    // Seasonal transfer (tt 1): day fee only in the season (ss...se as month * 100 + day, also over the turn of the year)
-    // on Monday...Saturday. Time-of-day transfer (tt 0): day fee every day
+    // Summer time: the UTC offset is larger than in January (time zone of this computer = time zone of the device)
+    const hour = date.getHours() - (wd > 127 && date.getTimezoneOffset() < new Date(date.getFullYear(), 0).getTimezoneOffset() ? 1 : 0);
+    // Seasonal transfer (tt 1): day fee only in the season (ss...se as month * 100 + day, also over the turn of the year).
+    // Time-of-day transfer (tt 0): all year. Both: only on the days of wd
     const md = (date.getMonth() + 1) * 100 + date.getDate();
     const season = ss <= se ? md >= ss && md <= se : md >= ss || md <= se;
-    const dayFee = !tt || (season && date.getDay() != 0);
-    const fee = (dayFee && hour >= ds && hour < de) ? day : night;
+    const other = (wd >> date.getDay() & 1) == 0 && nw !== null;
+    const dayFee = (!tt || season) && ((wd >> date.getDay() & 1) == 1 || other);
+    const fee = (dayFee && hour >= ds && hour < de) ? (other ? dw : day) : (other ? nw : night);
 
     rows.push([epoch, price * (100 + (price > 0 ? vat : 0)) / 100 + fee]);
   }
@@ -101,7 +114,7 @@ function unpackHistory(packed) {
 }
 ```
 
-## Käyttö
+## Use
 
 ```js
 const base = "http://192.168.1.50/script/1";
@@ -117,11 +130,15 @@ const tomorrow = state.p[1] ? unpackPrices(state.p[1], state.s.p[1].st, state.s.
 
 // History of control #1
 const history = unpackHistory(await (await fetch(`${base}?r=h&i=0`)).text());
+
+// Packed answer of the price proxy (f=p): the fields of the answer are given to the same function
+const f = (await (await fetch("http://192.168.1.50:8780/prices?f=p&start=2026-11-01T00:00:00%2b02:00&end=2026-11-01T23:59:59%2b02:00&k=abcd-efgh-ijkm")).text()).split(";");
+const proxyPrices = unpackPrices(f[6], Number(f[4]), Number(f[5]), state.c.vat, state.c.day, state.c.night, state.c);
 ```
 
-Huomioita:
+Notes:
 
-- Hinnat ovat 0,001 c/kWh:n tarkkuudella ennen ALV:n ja siirron lisäystä. Versio 3.4.0 antoi täydet desimaalit, joten tulokset voivat erota neljännessä desimaalissa.
-- Tunnin ja 30 minuutin keskiarvot lasketaan jaksojen hinnoista ALV:n ja siirron kanssa, täsmälleen kuten skripti tekee tunnin ja 30 minuutin tarkkuudella ohjatessaan.
-- Historian ajat ovat minuutin tarkkuudella (3.4.0: sekunnin).
-- Laite vastaa koodilla 503, jos skripti on juuri ajamassa logiikkaa. Yritä silloin hetken kuluttua uudelleen.
+- The prices are accurate to 0.001 c/kWh before adding VAT and the transfer fee. Version 3.4.0 gave the full decimals, so the results may differ in the fourth decimal.
+- The hourly and 30-minute averages are counted from the prices of the periods with VAT and transfer fee, exactly as the script does when it controls with the hour and 30-minute resolution.
+- The times of the history are accurate to a minute. In version 3.4.0 they were accurate to a second.
+- The device answers with code 503 if the script is just running the logic. Then try again after a moment.

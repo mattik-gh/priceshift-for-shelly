@@ -1,7 +1,12 @@
 /**
- * Ajaa koko testisarjan koontiversiota (dist/shelly-porssisahko.js) vastaan.
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
+ * Ajaa koko testisarjan koontiversiota (dist/priceshift.js) vastaan.
  *
- * Simulaattoritestit ajavat muuten lähdekoodia (src/shelly-porssisahko.js). Laitteelle menee
+ * Simulaattoritestit ajavat muuten lähdekoodia (src/priceshift.js). Laitteelle menee
  * kuitenkin pienennetty koontiversio, jossa let ja const on muutettu var-muotoon
  * (ks. shelly-builder.js). Tämä ajo varmistaa, että se toimii samoin.
  *
@@ -14,7 +19,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
-const DIST = path.join(ROOT, 'dist', 'shelly-porssisahko.js');
+const DIST = path.join(ROOT, 'dist', 'priceshift.js');
 
 /** Uusin muokkausaika hakemiston tiedostoista (alihakemistot mukaan lukien) */
 function newest(dir) {
@@ -37,7 +42,7 @@ if (fs.statSync(DIST).mtimeMs < src) {
   process.exit(1);
 }
 
-console.log('\nTestit koontiversiota vastaan: dist/shelly-porssisahko.js\n');
+console.log('\nTestit koontiversiota vastaan: dist/priceshift.js\n');
 
 const res = spawnSync(process.execPath, ['--test', 'test/*.test.js', 'test/addons/*.test.js'], {
   cwd: ROOT,

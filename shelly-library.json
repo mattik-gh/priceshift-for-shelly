@@ -1,0 +1,52 @@
+[
+  {
+    "fname": "dist/priceshift.js",
+    "title": "PriceShift | Main script (priceshift.js)",
+    "description": "Electricity spot price control. Install this one unless you need an add-on version below. Supports up to four controls. https://github.com/mattik-gh/priceshift-for-shelly"
+  },
+  {
+    "fname": "dist/addons/priceshift-schedule.js",
+    "title": "PriceShift | Add-on version: schedule",
+    "description": "Main script with an add-on: times when the control is overridden, for example the output off on Sundays. Install instead of the main script."
+  },
+  {
+    "fname": "dist/addons/priceshift-open-meteo-api.js",
+    "title": "PriceShift | Add-on version: weather forecast (Open-Meteo)",
+    "description": "Main script with an add-on: changes the number of the cheapest hours by the coldest temperature of the day from Open-Meteo. Install instead of the main script."
+  },
+  {
+    "fname": "dist/addons/priceshift-addon-temperature-hours.js",
+    "title": "PriceShift | Add-on version: Plus Add-on temperature hours",
+    "description": "Main script with an add-on: changes the number of the cheapest hours by the temperature measured by the Shelly Plus Add-on. Install instead of the main script."
+  },
+  {
+    "fname": "dist/addons/priceshift-addon-temperature.js",
+    "title": "PriceShift | Add-on version: Plus Add-on temperature override",
+    "description": "Main script with an add-on: overrides the control when needed by the temperature measured by the Shelly Plus Add-on. Install instead of the main script."
+  },
+  {
+    "fname": "dist/addons/priceshift-ht-sensor-temperature.js",
+    "title": "PriceShift | Add-on version: H&T temperature hours",
+    "description": "Main script with an add-on: changes the number of the cheapest hours by the temperature sent by a Shelly H&T. Install instead of the main script."
+  },
+  {
+    "fname": "dist/tools/priceshift-kvs-config.js",
+    "title": "PriceShift | Settings script",
+    "description": "Changes the settings of PriceShift without the user interface, for example remotely. Install beside the main script as a script of its own."
+  },
+  {
+    "fname": "dist/tools/priceshift-kvs-transfer-fees.js",
+    "title": "PriceShift | Transfer fee script",
+    "description": "Sets transfer fees and when the day fee applies, if no tariff of the settings page fits. Install beside the main script as a script of its own."
+  },
+  {
+    "fname": "dist/proxy/proxy-nordpool.js",
+    "title": "PriceShift | Price proxy: Nord Pool",
+    "description": "Fetches the prices of one area from Nord Pool for the PriceShift scripts of your devices. Install on a Shelly of its own, not beside the main script."
+  },
+  {
+    "fname": "dist/proxy/proxy-energycharts.js",
+    "title": "PriceShift | Price proxy: Energy-Charts",
+    "description": "Fetches the prices of one area from Energy-Charts for the PriceShift scripts of your devices. Install on a Shelly of its own, not beside the main script."
+  }
+]

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * 30 minuutin hintatarkkuus (asetus q = 2) ja murto-osatunnit tuntimäärässä.
  *
  * Laskentayksikkö on puoli tuntia (kahden vartin keskiarvo, aina xx:00 tai xx:30 alkaen):

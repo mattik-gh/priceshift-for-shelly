@@ -1,13 +1,14 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0 
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  * 
  * This file is loaded only during local development
  */

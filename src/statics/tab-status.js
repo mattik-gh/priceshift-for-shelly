@@ -1,13 +1,14 @@
 /**
- * shelly-porssisahko
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
  *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
+ * shelly-porssisahko
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
  *
  * License: GNU Affero General Public License v3.0
- *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
  */
 {
   /**
@@ -149,9 +150,11 @@
       qs("s-dn").innerHTML = dn;
 
       //Price info
+      //v11: price source of the settings is not valid -> no requests (see srcUrl() in the script)
+      //v11: the time of the prices is kept on one row (<span>): on a narrow page the row wraps before it or before the source
       qs("s-info").innerHTML += ` - ${s.p[0].ts > 0
-        ? t`Hinnat päivitetty ${formatTime(new Date(Math.max(s.p[0].ts, s.p[1].ts) * 1000))}`
-        : t("Hintoja haetaan...")}`;
+        ? `<span>${t`Hinnat päivitetty ${formatTime(new Date(Math.max(s.p[0].ts, s.p[1].ts) * 1000))}`}</span>`
+        : s.pe ? t("Hintalähde ei kelpaa") : t("Hintoja haetaan...")}`;
       
       //Version info (footer)
       //v10: uptime by the clock of the device, memory usage of the script (in use = at rest) and version from the device
@@ -162,7 +165,7 @@
 
       qs("s-v").innerHTML = t`Käynnistetty ${formatDateTime(new Date(s.upTs * 1000))}, <span>käynnissä ${((state.t - s.upTs) / 86400).toFixed(1)} päivää.</span>`
         + (m && m[0] ? "<br>" + t`Muistia käytössä ${kb(m[0])} kt, suurin käyttö ${kb(m[1])} kt <span>(käytettävissä ${kb(m[2])} kt).</span>` : "")
-        + "<br>" + t`Versio ${s.v} (${link("https://github.com/mattik-gh", "@mattik-gh")}), <span>perustuu versioon 3.4.0 (${link("https://jisotalo.fi", "jisotalo.fi")})</span>`;
+        + "<br>" + t`PriceShift ${s.v} (${link("https://github.com/mattik-gh", "@mattik-gh")}), <span>perustuu shelly-porssisahko 3.4.0 (© ${link("https://jisotalo.fi", "Jussi Isotalo")})</span>`;
 
 
       /**
@@ -234,13 +237,8 @@
         }
 
         //v10: new - last column is the average price of the planned on-time (filled in buildPriceList())
-        return `${header}
-        <tr>
-          <td>${priceInfo.avg.toFixed(2)} c/kWh</td>
-          <td>${low.toFixed(2)} c/kWh</td>
-          <td>${high.toFixed(2)} c/kWh</td>
-          <td id="s-pc"></td>
-        </tr>`;
+        //v11: the rows without line breaks and indents (smaller file, same page)
+        return `${header}<tr><td>${priceInfo.avg.toFixed(2)} c/kWh</td><td>${low.toFixed(2)} c/kWh</td><td>${high.toFixed(2)} c/kWh</td><td id="s-pc"></td></tr>`;
       }
 
       //Price info for the selected day
@@ -251,9 +249,11 @@
         let b = qs(`s-d${i}`);
         b.className = i == day ? "sel" : "";
         b.style.opacity = d.p[i].length > 0 ? 1 : 0.5;
+        //v11: all updates like the timer (before: only this tab) - the source of the prices (tab-status.html) is kept,
+        //and the state text doesn't change its height
         b.onclick = () => {
           day = i;
-          onUpdate();
+          CBS.forEach(c => c());
         };
       });
 
@@ -479,11 +479,8 @@
           chart.push({ t: formatTime(date, false), p: price, f: feeAt(c, date), c: cmd, a: active, g: pd[i] });
 
           rows[i < prices.length / 2 ? 0 : 1] +=
-          `<tr style="${active ? `font-weight:bold;` : ``}${(bg ? "background:#ededed;" : "")}">
-            <td class="fit">${formatTime(date, false)}</td>
-            <td>${price.toFixed(2)} c/kWh</td>
-            <td><span style="display:inline-block;width:1em">${cmd ? "&#x2714;" : ""}</span>${fon || foff ? `<span style="position:absolute">**</span>` : ""}</td>
-          </tr>`;
+          `<tr style="${active ? `font-weight:bold;` : ``}${(bg ? "background:#ededed;" : "")}"><td class="fit">${formatTime(date, false)}</td><td>${price.toFixed(2)} c/kWh</td>`
+          + `<td><span>${cmd ? "&#x2714;" : ""}</span>${fon || foff ? `<span>**</span>` : ""}</td></tr>`;
         }
 
         qs("s-pa").innerHTML = rows[0];
@@ -492,9 +489,18 @@
         //Average price of the planned on-time
         let on = chart.filter(x => x.c);
         qs("s-pc").innerHTML = on.length ? `${(on.reduce((a, x) => a + x.p, 0) / on.length).toFixed(2)} c/kWh` : "-";
-        qs("s-g").innerHTML = drawChart(gmax, chart, unit);
-        //Legend of the chart: how long the control is on during the day in total
-        qs("s-gt").innerHTML = `(${dur(chart.filter(x => x.c).length * unit / 60)})`;
+        //v11: the chart is redrawn only when it changes, so an open tooltip does not flicker on the refresh
+        //v11: with the hour resolution, the script keeps an hour on only for the first m minutes (Ohjausminuutit),
+        //and with inverted control the output is on for the rest of the hour (the command before inverting is x.c != i)
+        //The tooltips of the chart show it without inverting (with inverting, the strip shows the full hours as before)
+        let cut = ci.en && !ci.q && ci.m < 60, i = ci.i == 1;
+        let gEl = qs("s-g"), gHtml = drawChart(gmax, chart, unit, cut && !i && ci.m);
+        if (gEl.g != gHtml || !gEl.firstChild) {
+          gEl.innerHTML = gHtml;
+          gEl.g = gHtml;
+        }
+        //Legend of the chart: how long the control is on during the day in total (cut and i above)
+        qs("s-gt").innerHTML = `(${dur(chart.reduce((a, x) => a + (cut && x.c != i ? (i ? 60 - ci.m : ci.m) : x.c * unit / 60), 0))})`;
 
         return s.p[dayIndex].ts;
       }

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Lisäosan ajaminen yksin, ilman pääskriptiä.
  *
  * Lataa src/after-build/ -tiedoston ilman pääkoodia ja antaa sille pelkistetyn version siitä,
@@ -29,7 +34,8 @@ const DEF_INST = { en: 1, mode: 2, m0: { c: 0 }, m1: { l: 0 }, m2: { p: 24, c: 4
  * @param {object[]} opts.config ohjausten asetusten muutokset oletuksiin, esim. [{ m2: { c: 2 } }]
  */
 function loadAddon(name, opts = {}) {
-  const source = fs.readFileSync(path.join(DIR, name), 'utf8');
+  //v11: myös polku (esim. testin tekemä muunnelma lisäosasta)
+  const source = fs.readFileSync(path.isAbsolute(name) ? name : path.join(DIR, name), 'utf8');
   const code = source.replace(MAIN_PLACEHOLDER, '');
 
   let now = new Date(opts.now ?? '2026-10-05T10:00:00').getTime();

@@ -1,14 +1,15 @@
 <!--
 /**
+* PriceShift 11.0.0 - electricity price control for Shelly
+* https://github.com/mattik-gh/priceshift-for-shelly
+*
+* Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+* Not published or supported by the original author.
 * shelly-porssisahko
-* 
 * (c) Jussi isotalo - http://jisotalo.fi
 * https://github.com/jisotalo/shelly-porssisahko
-* 
-* License: GNU Affero General Public License v3.0 
 *
-* NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
-* It is not published or supported by the original author.
+* License: GNU Affero General Public License v3.0
 */
 -->
 <!DOCTYPE html>
@@ -16,19 +17,19 @@
 
 <head>
   <meta charset="utf-8">
-  <title>Pörssisähkö</title>
+  <title>PriceShift</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 </head>
 
 <body>
   <div class="top">
-    <div id="title">Pörssisähkö <div id="spin" class="spn"></div></div>
+    <div id="title">PriceShift <div id="spin" class="spn"></div></div>
     <div>
       <select id="inst">
         <option value="0">Ohjaus #1</option>
       </select>
     </div>
-    <div id="copy"><a id="l-fi">FI</a> | <a id="l-en">EN</a> &middot; &copy; Jussi Isotalo (<a href="https://jisotalo.fi" target="_blank">jisotalo.fi</a>)</div>
+    <div id="copy"><a id="l-fi">FI</a> | <a id="l-en">EN</a></div>
   </div>
 
   <div class="tabs">
@@ -47,10 +48,15 @@
       <label for="tab-config" class="tab-label">Asetukset</label>
       <div class="tab-content" id="c-tab-config"></div>
     </div>
+    <!-- v11: price area -->
+    <div id="src"></div>
   </div>
   <script>
     /* If true, development environment is active (http is served from localhost) */
     const DEV = window.location.origin.includes("localhost");
+
+    /* v11: version of the static files (set by the build) - a new version is a new address, so the browser can't use an old copy */
+    const V = "__V__";
 
     let d = document;
 
@@ -86,6 +92,25 @@
 
     d.documentElement.lang = LANG;
 
+    /*
+     * v11: color scheme of the page (data-th, see s.css): 0 = green, 1 = dark, 2 = automatic, 3 = light, 4 = sand (the default
+     * of a new installation, also before the state of the device is known in a new browser)
+     * The choice of this browser (th) or the default of the device (common setting th). The default of the device is
+     * remembered in the browser (thd), so the page has the right colors at once, before the state of the device has come
+     */
+    let thSet = () => {
+      let b = "", c = "";
+      try {
+        if (typeof state != "undefined" && state && state.c && state.c.th != null) {
+          localStorage.setItem("thd", state.c.th);
+        }
+        b = localStorage.getItem("th") || "";
+        c = localStorage.getItem("thd") || "";
+      } catch (err) { }
+      d.documentElement.dataset.th = b || c || "4";
+    };
+    thSet();
+
     ["fi", "en"].forEach(l => {
       let e = d.querySelector("#l-" + l);
       e.style = LANG == l ? "font-weight:bold;text-decoration:none" : "cursor:pointer";
@@ -104,7 +129,7 @@
      */
     let reqJs = (f) => {
       let script = createElement("script");
-      script.src = DEV ? f : `?r=${f.replace("tab-", "")}`;
+      script.src = DEV ? f : `?r=${f.replace("tab-", "")}&v=${V}`;
       appendChild(script);
       return script;
     }
@@ -112,7 +137,7 @@
     /*Loading script and css based on if we are running on shelly or dev environment*/
     let css = createElement("link");
     css.rel = "stylesheet";
-    css.href = DEV ? "s.css" : "?r=s.css";
+    css.href = DEV ? "s.css" : `?r=s.css&v=${V}`;
     appendChild(css);
 
     /*
@@ -120,11 +145,22 @@
      * (the device keeps a file in memory until it is sent - two large files at the same time raise the memory peak)
      * If loading fails, the user interface is in Finnish
      */
+    /*
+     * v11: price area in the tab bar on every tab: the country of Elering, or the end of the source the own proxy
+     * tells (as text - the proxy is outside this device). The word "Alue" is shown by the style (not on a narrow page)
+     */
+    let src = () => CBS.push(() => {
+      let e = qs("src"), g = state && state.c ? state.c.g : "";
+      e.textContent = (g == "px" ? (state.s.ps || "").split(" ") : g.split(":")).pop().toUpperCase();
+      e.dataset.l = t("Alue");
+      thSet();
+    });
+
     if (LANG == "en") {
       let e = reqJs("en.js");
-      e.onload = e.onerror = () => reqJs("s.js");
+      e.onload = e.onerror = () => reqJs("s.js").onload = src;
     } else {
-      reqJs("s.js");
+      reqJs("s.js").onload = src;
     }
   </script>
 </body>

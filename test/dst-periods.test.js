@@ -1,11 +1,17 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Jaksojen rajat kellonsiirtopäivinä.
  *
  * Jaksot asetetaan kellonaikoina, mutta hinnat käsitellään päivän alusta laskettuina.
  * Kesäaikaan siirryttäessä päivästä puuttuu tunti 03-04, joten rajat pitää korjata,
  * jotta ne osuvat kellonaikoihin kellonsiirron jälkeen.
  *
- * Yön tunteja ennen kellonsiirtoa ei tarkisteta: laite ei silloin vielä tiedä siirrosta.
+ * v11: myös yön tunnit ennen kellonsiirtoa: skripti laskee siirron hetken (EU: klo 01:00 UTC) hintojen määrästä
+ * (23 tai 25 tuntia), joten siirtomaksut ja jaksojen rajat ovat oikein jo ennen siirtoa (ennen tunnin väärin).
  */
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
@@ -291,5 +297,101 @@ describe('24 tunnin jakso kattaa koko kellonsiirtopäivän (myös 25 tunnin päi
       assert.deepEqual([...on].sort(), planned.sort());
       assert.equal(s.s.errTot, 0);
     });
+  }
+});
+
+describe('v11: kellonsiirtopäivä ennen kellonsiirtoa (yön tunnit)', () => {
+  //Ennen korjausta skriptin Date käytti ennen kellonsiirtoa nykyistä poikkeamaa myös siirron jälkeisille tunneille:
+  //syksyllä kello 06 talviaikaa sai päivämaksun ja oma jakso 00-06 päättyi tuntia liian aikaisin, keväällä päinvastoin
+  const hourOf = (t) => new Date(t * 1000).getHours();
+
+  for (const [name, date, hours] of [['kesäaikaan', SPRING, 23], ['talviaikaan', AUTUMN, 25]]) {
+    for (const [res, unit] of [['tunnin', 3600], ['30 min', 1800], ['15 min', 900]]) {
+      test(`${name}: siirtomaksut kello 00:30 kellonajan mukaan, ${res} hinnat`, () => {
+        const sim = boot({ start: `${date}T00:30:00`, price: () => 10, common: { vat: 0, day: 3, night: 1 } });
+        assertAlive(sim);
+        const st = sim.status(0).s.p[0];
+        const p = sim.evaluate(`calcPrices(0, 0, 25, ${unit})`).map((v, i) => [hourOf(st.st + i * unit), Math.round(v * 100) / 100]);
+        assert.equal(p.length, hours * 3600 / unit);
+        assert.deepEqual(p.filter(([h, v]) => v != (h >= 7 && h < 22 ? 13 : 11)), [], 'päivä- ja yömaksu kellonajan mukaan');
+      });
+    }
+
+    test(`${name}: oma jakso 00-06 kellonajan mukaan ennen kellonsiirtoa`, () => {
+      //Jakson halvin tunti on 05 (talviaikaan) tai 01 (kesäaikaan), ja kello 06 (jakson ulkopuolella) on vielä halvempi.
+      //Ennen korjausta syksyllä jakso päättyi kello 05 (05 jäi pois -> valittiin 01) ja keväällä kello 07 (mukana 06)
+      const cheap = date === AUTUMN ? 5 : 1;
+      const on = [];
+      const sim = boot({ start: `${date}T00:05:00`, inst: { mode: 2, m2: { p: -1, ps: 0, pe: 6, c: 1 } }, price: byClock({ [cheap]: 1, 6: 0.5, 1: date === AUTUMN ? 20 : 1 }) });
+      for (const h of [1, 5]) {
+        sim.advanceTo(`${date}T0${h}:30:00`);
+        if (sim.relays[0]) {
+          on.push(h);
+        }
+      }
+      assertAlive(sim);
+      assert.deepEqual(on, [cheap]);
+    });
+  }
+});
+
+describe('v11: tilasivun ennuste vastaa laitteen ohjausta myös ennen kellonsiirtoa', () => {
+  for (const [name, date] of [['kesäaikaan', SPRING], ['talviaikaan', AUTUMN]]) {
+    for (const [desc, inst] of [
+      ['oma jakso 00-06, 1 h', { mode: 2, m2: { p: -1, ps: 0, pe: 6, c: 1 } }],
+      ['kaksi omaa jaksoa 00-24 4 h ja 00-06 1 h, 30 min', { mode: 2, q: 2, m2: { p: -2, ps: 0, pe: 24, c: 4, ps2: 0, pe2: 6, c2: 1 } }],
+      ['6 h jaksot, 2 h', { mode: 2, m2: { p: 6, c: 2 } }]
+    ]) {
+      test(`${name}: ${desc}`, () => {
+        const price = (e, d) => Math.round((Math.sin(e / 3600 * 1.3) * 40 + Math.cos(e / 3600 * 0.7) * 25 + 80)) / 10;
+        const sim = boot({ start: `${date}T00:05:00`, inst, price, common: { day: 5, night: 1 } });
+        const rows = uiRows(sim.status(0), sim.now().getTime());
+        const start = sim.now().getTime();
+        //Kellonsiirtoon asti (kevät 03:00, syksy 04:00 kesäaikaa) jokainen 15 min
+        for (let t = start + 10 * 60e3; t < start + 3 * 3600e3 - 10 * 60e3; t += 15 * 60e3) {
+          sim.advanceTo(new Date(t));
+          const d = sim.now();
+          const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes() - d.getMinutes() % (inst.q ? 30 : 60)).padStart(2, '0')}`;
+          const row = rows.filter(r => r.time === hm)[0];
+          assert.ok(row, `tilasivulla on rivi ${hm}`);
+          assert.equal(row.on, !!sim.relays[0], `${hm}: tilasivu ja laite`);
+        }
+        assertAlive(sim);
+      });
+    }
+  }
+});
+
+describe('v11: tavalliset päivät kuten versiossa 10.0.0 (kellonsiirron korjaus ei muuta niitä)', () => {
+  const V10 = path.join(__dirname, 'fixtures', 'shelly-porssisahko-10.0.0.js');
+  const price = (e) => Math.round((Math.sin(e / 3600 * 1.3) * 40 + Math.cos(e / 3600 * 0.7) * 25 + 80)) / 10;
+  const common = { vat: 25.5, day: 5, night: 1 };
+
+  /** Lähdön tila päivän jokaisella vartilla (näyte hh:mm+5) */
+  function timeline(main, date, inst, extra) {
+    const sim = boot(Object.assign({ start: `${date}T00:01:00`, inst, price, common: Object.assign({}, common, extra) }, main ? { main } : {}));
+    const start = sim.now().getTime();
+    const res = [];
+    for (let t = start + 4 * 60e3; t < start + 24 * 3600e3 - 15 * 60e3; t += 15 * 60e3) {
+      sim.advanceTo(new Date(t));
+      res.push(sim.relays[0] ? 1 : 0);
+    }
+    assertAlive(sim);
+    return res.join('');
+  }
+
+  //Päivät kellonsiirtojen ympäriltä ja muualta vuodesta
+  for (const date of ['2026-03-28', '2026-03-30', '2026-06-15', '2026-10-24', '2026-10-26', '2026-12-31']) {
+    for (const [desc, inst, extra] of [
+      ['24 h, 4 h', { mode: 2, m2: { p: 24, c: 4 } }],
+      ['6 h, 1 h, 15 min', { mode: 2, q: 1, m2: { p: 6, c: 1.25 } }],
+      ['oma jakso 00-06, 30 min', { mode: 2, q: 2, m2: { p: -1, ps: 0, pe: 6, c: 1.5 } }],
+      ['kaksi omaa jaksoa, peräkkäiset', { mode: 2, m2: { p: -2, ps: 0, pe: 7, c: 2, ps2: 15, pe2: 24, c2: 3, s: 1 } }],
+      ['kausisiirto', { mode: 2, m2: { p: 24, c: 5 } }, { tt: 1, ss: 1001, se: 331 }]
+    ]) {
+      test(`${date}: ${desc}`, () => {
+        assert.equal(timeline(null, date, inst, extra), timeline(V10, date, inst, extra));
+      });
+    }
   }
 });

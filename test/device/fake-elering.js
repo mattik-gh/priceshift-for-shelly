@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * TESTIRAJAPINTA laitetestin kellonsiirtotesteille (node test/device/run.js <osoite> --dst). EI JULKAISTA.
  *
  * Shelly-skripti, joka vastaa Eleringin hintarajapinnan tavoin (CSV) tuntihinnoilla pyydetylle aikavälille.

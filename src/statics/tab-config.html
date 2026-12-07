@@ -1,14 +1,15 @@
 <!--
 /**
+* PriceShift 11.0.0 - electricity price control for Shelly
+* https://github.com/mattik-gh/priceshift-for-shelly
+*
+* Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+* Not published or supported by the original author.
 * shelly-porssisahko
-* 
 * (c) Jussi isotalo - http://jisotalo.fi
 * https://github.com/jisotalo/shelly-porssisahko
-* 
-* License: GNU Affero General Public License v3.0 
 *
-* NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
-* It is not published or supported by the original author.
+* License: GNU Affero General Public License v3.0
 */
 -->
 <style>
@@ -55,8 +56,8 @@
     width: 22em;
     max-width: 80vw;
     padding: 8px 10px;
-    background: #2c3e50;
-    color: #ecf0f1;
+    background: var(--tip);
+    color: #fff;
     font-size: 0.85em;
     font-weight: normal;
     border-radius: 4px;
@@ -92,7 +93,7 @@
   /* v10: times of the transfer fees after the fields - kept on one line (wraps as a whole on a narrow page) */
   .fx {
     white-space: nowrap;
-    color: #778;
+    color: var(--mut);
     font-size: 0.9em;
   }
 
@@ -123,7 +124,7 @@
 
   .yn i {
     font-style: normal;
-    color: #778;
+    color: var(--mut);
   }
 
   .yn input:checked~b {
@@ -144,15 +145,18 @@
   <div class="tc b" style="font-size: 1.2em;">YLEISET ASETUKSET</div>
   <table class="m cc">
     <tr>
-      <td>Maa</td>
+      <td>Hintalähde</td>
       <td>
         <select id="g">
-          <option value="fi">Suomi</option>
-          <option value="ee">Viro</option>
-          <option value="lv">Latvia</option>
-          <option value="lt">Liettua</option>
+          <option value="fi" id="el">Elering</option>
+          <option value="ec:" id="ec">Energy-Charts</option>
+          <option value="px">Oma proxy</option>
         </select>
       </td>
+    </tr>
+    <tr id="px-r" style="display:none">
+      <td><b class="ph" tabindex="0">Proxyn osoite<span>Oman hintaproxyn osoite, esim. http://192.168.1.50/prices. Proxyn avain osoitteen perään: ?k=xxxx-yyyy-zzzz. Osoite tarkistetaan, kun kentästä poistutaan.</span></b></td>
+      <td><input type="text" id="px" maxlength="100"><br><span id="px-h"></span><br><span id="px-c" style="color:red"></span></td>
     </tr>
     <tr>
       <td><b class="ph" tabindex="0">Ohjausten määrä<span>Ohjaus on sääntö, joka kytkee yhtä tai useampaa lähtöä sähkön hinnan mukaan. Jokainen ohjaus vie muistia, joten valitse vain tarvittava määrä.</span></b></td>
@@ -161,11 +165,12 @@
           <option value="1">1</option>
           <option value="2">2</option>
           <option value="3">3</option>
+          <option value="4">4</option>
         </select>
       </td>
     </tr>
     <tr>
-      <td><b class="ph" tabindex="0">Historian pituus<span>Jaetaan käytössä olevien ohjausten kesken.</span></b></td>
+      <td><b class="ph" tabindex="0">Historian pituus<span>Jaetaan tasan käytössä olevien ohjausten kesken.</span></b></td>
       <td>
         <select id="hist">
           <option value="0">0 (ei historiaa)</option>
@@ -183,12 +188,9 @@
       </td>
     </tr>
     <tr>
-      <td><b class="ph" tabindex="0">Siirtomaksut<span>Aikasiirrossa päivä- ja yömaksu ovat voimassa joka päivä kellonajan mukaan. Kausisiirrossa päivämaksu on voimassa vain talvikauden arkipäivinä (ma-la), muina aikoina "muu aika" -maksu. Päivät ja kellonajat näkyvät maksujen perässä. Niitä voi tarvittaessa muuttaa etäasetusten skriptillä.</span></b></td>
+      <td><b class="ph" tabindex="0">Siirtomaksut<span>Päivämaksu on voimassa valittuina viikonpäivinä päivätunteina, kausisiirrossa vain talvikaudella. Muulloin on voimassa "muu aika". Päivät ja kellonajat näkyvät hintojen perässä. Poikkeavat päivät ja kellonajat voi asettaa siirtomaksu-skriptillä. Huom. Sähkövero: ks. Readme.</span></b></td>
       <td>
-        <select id="tt">
-          <option value="0">Aikasiirto</option>
-          <option value="1">Kausisiirto</option>
-        </select>
+        <select id="tt"></select>
         <div class="mt10">
           <input type="text" id="day" size="5"> c/kWh <span id="tt-d" class="fx"></span>
         </div>
@@ -221,9 +223,9 @@
       </td>
     </tr>
     <tr>
-      <td><b class="ph" tabindex="0">Ohjattavat lähdöt<span>0 = Ensimmäinen lähtö, useampi pilkulla erotettuna (0,1)</span></b></td>
+      <td><b class="ph" tabindex="0">Ohjattavat lähdöt<span>0 = releen ensimmäinen lähtö. Useaa lähtöä samalla ohjauksella: pilkulla erotettuna (0,1). Virtuaalikytkin: 6200 = boolean:200.</span></b></td>
       <td>
-        <input type="text" id="outs" size="9" maxlength="19">
+        <input type="text" id="outs" maxlength="24">
         <span id="outs-h" style="display:inline-block;font-size:0.75em;color:red"></span>
       </td>
     </tr>
@@ -326,6 +328,18 @@
         </span>
       </td>
     </tr>
+    <tr>
+      <td><b class="ph" tabindex="0">Aina päällä -raja<span>Lähtö on aina päällä, kun hinta on enintään raja. Avg = enintään päivän keskihinta.</span></b></td>
+      <td>
+        <input type="text" size="5" id="m2-lim"> c/kWh
+      </td>
+    </tr>
+    <tr>
+      <td><b class="ph" tabindex="0">Maksimihinta<span>Lähtö ei ole päällä, kun hinta on yli rajan. Ohittaa myös aina päällä -rajan. Avg = yli päivän keskihinnan.</span></b></td>
+      <td>
+        <input type="text" size="5" id="m2-m"> c/kWh
+      </td>
+    </tr>
     <tr class="m2-c">
       <td>Oma ajanjakso</td>
       <td>
@@ -362,18 +376,6 @@
         <label class="yn"><input type="checkbox" id="m2-sq2"> <b>Kyllä</b><i>Ei</i></label>
       </td>
     </tr>
-    <tr>
-      <td><b class="ph" tabindex="0">Aina päällä -raja<span>Lähtö on aina päällä, kun hinta on enintään raja. Avg = enintään päivän keskihinta.</span></b></td>
-      <td>
-        <input type="text" size="5" id="m2-lim"> c/kWh
-      </td>
-    </tr>
-    <tr>
-      <td><b class="ph" tabindex="0">Maksimihinta<span>Lähtö ei ole päällä, kun hinta on yli rajan. Ohittaa myös aina päällä -rajan. Avg = yli päivän keskihinnan.</span></b></td>
-      <td>
-        <input type="text" size="5" id="m2-m"> c/kWh
-      </td>
-    </tr>
   </table>
   </div>
   <div class="tc mt10">
@@ -401,11 +403,18 @@
     </tr>
   </table>
 
-  <div class="tc" style="margin-top:25px">
+  <!-- v11: links out of the script below a line: feedback (README section, in English the English README, see
+       tab-config-ext.js; this tab goes to the device information ?info for the survey) and the Shelly UI -->
+  <hr style="margin-top:25px">
+  <div class="tc mt10">
+    <a id="fb" href="https://github.com/mattik-gh/priceshift-for-shelly/blob/main/README.fi.md#palaute" target="_blank" onclick="setTimeout(()=>location='?info',99)">Kerro mielipiteesi PriceShiftistä →</a>
+  </div>
+  <div class="tc" style="margin-top:20px">
     <input type="button" onclick="window.open(`/`)" value="Shellyn hallinta">
   </div>
 </div>
 
 <script>
-  reqJs("tab-config.js");
+  //v11: settings of external parts are in their own file, loaded after this one (one file at a time)
+  reqJs("tab-config.js").onload = () => reqJs("tab-config-ext.js");
 </script>

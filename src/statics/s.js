@@ -1,13 +1,14 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0 
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  */
 
 /** 
@@ -99,6 +100,13 @@ let tr = (root) => {
 let dur = (min) => `${min >= 60 || !min ? `${Math.floor(min / 60)}h` : ""}${min >= 60 && min % 60 ? " " : ""}${min % 60 ? `${min % 60}min` : ""}`;
 
 /**
+ * v11: new - number with two digits (5 -> "05")
+ * @param {number} n
+ * @returns {string}
+ */
+let pad2 = (n) => ("" + n).padStart(2, "0");
+
+/**
  * v10: Returns HTML of the price chart of the status page
  * Bar = price (light part = transfer fee, dark part = energy), strip below the bars = planned control
  *
@@ -106,8 +114,9 @@ let dur = (min) => `${min >= 60 || !min ? `${Math.floor(min / 60)}h` : ""}${min 
  * @param {Array} items prices of the day: { t: start time as text, p: price, f: transfer fee, c: planned control, a: current time,
  *   g: period of the cheapest hours [index of the first price, index after the last price, number of the period] }
  * @param {number} unit length of one price [s]
+ * @param {number} m v11: Ohjausminuutit with the hour resolution (0 = not used): each hour is on only for its first m minutes
  */
-let drawChart = (max, items, unit) => {
+let drawChart = (max, items, unit, m) => {
   let bars = "";
   let strip = "";
   //Periods: a thin line between the bars and the control strip (every other period is lighter, nothing = no period)
@@ -123,37 +132,39 @@ let drawChart = (max, items, unit) => {
     let f = x.f.toFixed(2);
 
     //Tooltip of the bar in two rows (&#10; = line break)
-    bars += `<i class="${x.a ? "a" : ""}" style="height:${(total / max * 100).toFixed(1)}%;--f:${(total > 0 ? Math.max(x.f, 0) / total * 100 : 0).toFixed(1)}%" title="${x.c
+    //v11: tooltips are in data-t (shown at once by CSS, also on a touch screen), not in title
+    bars += `<i class="${x.a ? "a" : ""}" style="height:${(total / max * 100).toFixed(1)}%;--f:${(total > 0 ? Math.max(x.f, 0) / total * 100 : 0).toFixed(1)}%" data-t="${x.c
       ? t`${x.t} - ohjaus päällä&#10;${p} c/kWh (energia ${e} + siirto ${f})`
       : t`${x.t} - ohjaus pois&#10;${p} c/kWh (energia ${e} + siirto ${f})`}"></i>`;
 
     per += x.g && !one
-      ? `<i class="${x.g[2] % 2 ? "l" : "d"}" title="${t`Jakso ${items[x.g[0]].t} - ${x.g[1] < items.length ? items[x.g[1]].t : "24:00"}`}"></i>`
+      ? `<i class="${x.g[2] % 2 ? "l" : "d"}" data-t="${t`Jakso ${items[x.g[0]].t} - ${x.g[1] < items.length ? items[x.g[1]].t : "24:00"}`}"></i>`
       : `<i></i>`;
 
     if (!x.c) {
-      strip += `<i class=""></i>`;
+      strip += `<i></i>`;
       return;
     }
 
     //Tooltip of the control strip: start and end time and length of the on period that includes this price
+    //v11: with Ohjausminuutit, each hour is a period of its own (on from the start of the hour for m minutes)
     let a = i;
     let b = i;
 
-    while (a > 0 && items[a - 1].c) {
+    while (!m && a > 0 && items[a - 1].c) {
       a--;
     }
 
-    while (b < items.length - 1 && items[b + 1].c) {
+    while (!m && b < items.length - 1 && items[b + 1].c) {
       b++;
     }
 
-    strip += `<i class="on${a == i ? " l" : ""}${b == i ? " r" : ""}" title="${t`Ohjaus päällä ${items[a].t} - ${b + 1 < items.length ? items[b + 1].t : "24:00"} (${dur((b - a + 1) * unit / 60)})`}"></i>`;
+    strip += `<i class="on${a == i ? " l" : ""}${b == i ? " r" : ""}" data-t="${t`Ohjaus päällä ${items[a].t} - ${m ? x.t.slice(0, 3) + pad2(m) : b + 1 < items.length ? items[b + 1].t : "24:00"} (${dur(m || (b - a + 1) * unit / 60)})`}"></i>`;
   });
 
-  return `<div class="g"><div class="gy"><span>${max}</span><span>${max / 2}</span><span>0</span></div><div class="gb">${bars}</div></div>
-    ${per.includes("title=") ? `<div class="gp">${per}</div>` : ""}<div class="gs">${strip}</div>
-    <div class="gx"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
+  return `<div class="g"><div class="gy"><span>${max}</span><span>${max / 2}</span><span>0</span></div><div class="gb">${bars}</div></div>`
+    + `${per.includes("data-t=") ? `<div class="gp">${per}</div>` : ""}<div class="gs">${strip}</div>`
+    + `<div class="gx"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
 };
 
 /**
@@ -194,17 +205,6 @@ let n = (v) => typeof v === "string" ? Number(v.replace(",", ".")) : Number(v);
  * Helper to limit value between min...max
  */
 let limit = (min, value, max) => Math.min(max, Math.max(min, value));
-
-/**
- * v10: new - transfer fee [c/kWh] at the given time (Date) by the common settings c - the same rule as calcPrices() in the Shelly script:
- * day fee during the day hours (c.ds...c.de), with seasonal transfer (c.tt) only in the season (c.ss...c.se, also over the turn of the year)
- * on Monday...Saturday. Other times the night fee
- */
-let feeAt = (c, d) => {
-  let m = (d.getMonth() + 1) * 100 + d.getDate();
-  let h = d.getHours();
-  return (!c.tt || ((c.ss <= c.se ? m >= c.ss && m <= c.se : m >= c.ss || m <= c.se) && d.getDay())) && h >= c.ds && h < c.de ? c.day : c.night;
-};
 
 /**
  * v10: Helper that returns an object as text for comparing (keys in the same order)
@@ -383,7 +383,7 @@ let evalContainerScriptTags = (elementId) => {
  */
 let populateDynamicData = async (url, containerId) => {
   if (!DEV) {
-    url = `${URLS}?r=${url.replace("tab-", "").replace(".html", "")}`
+    url = `${URLS}?r=${url.replace("tab-", "").replace(".html", "")}&v=${V}`
   }
   DBG(me(), "fetching", url, "for", containerId);
 
@@ -423,7 +423,8 @@ let getData = async (url, isJson = true, signal = null) => {
           data = await res.text();
         }
       }
-      DBG(me(), `Fetching ${url} done. Status code: ${res.status}`);
+      //v11: the response as such (res.status as an argument stayed in the minified file, although DBG is removed)
+      DBG(me(), "fetching done", url, res);
 
       return {
         ok: true,
@@ -461,7 +462,7 @@ let getData = async (url, isJson = true, signal = null) => {
  * @returns 
  */
 let formatDate = (date) => {
-  return `${(date.getDate().toString().padStart(2, "0"))}.${(date.getMonth() + 1).toString().padStart(2, "0")}.${date.getFullYear()}`;
+  return `${pad2(date.getDate())}.${pad2(date.getMonth() + 1)}.${date.getFullYear()}`;
 }
 
 /**
@@ -471,7 +472,7 @@ let formatDate = (date) => {
  * @returns 
  */
 let formatTime = (date, showSeconds = true) => {
-  return `${(date.getHours().toString().padStart(2, "0"))}:${date.getMinutes().toString().padStart(2, "0")}${(showSeconds ? `:${date.getSeconds().toString().padStart(2, "0")}` : "")}`;
+  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}${(showSeconds ? `:${pad2(date.getSeconds())}` : "")}`;
 }
 
 /**
@@ -537,7 +538,7 @@ let updateLoop = async () => {
       });
 
       //Updating title
-      doc.title = (state.s.dn ? state.s.dn + " - " : "") + "Pörssisähkö";
+      doc.title = (state.s.dn ? state.s.dn + " - " : "") + "PriceShift";
 
       //Updating instances to dropdown (only the ones that are in use)
       //v10: only instances that are in use (setting cnt)

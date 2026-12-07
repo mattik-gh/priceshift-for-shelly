@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Ohjauslogiikan testit: mitkä tunnit ohjataan päälle eri asetuksilla.
  *
  * Hintoina käytetään simulaattorin oletushintoja (c/kWh, ALV 0 %):
@@ -389,7 +394,7 @@ describe('käsiohjauksen tila HTTP-pyynnöllä (r=w, m0.c)', () => {
 
   test('rikkinäiset tallennetut asetukset: pyyntö ei kaada skriptiä eikä kirjoita mitään', () => {
     const sim = boot({ start: '2026-10-05T10:00:00', inst: { mode: 0, m0: { c: 0 } } });
-    sim.kvs.set('porssisahko-1', '{rikki');
+    sim.kvs.set('priceshift-1', '{rikki');
     const writes = countWrites(sim);
 
     sim.get('r=w&i=0&m0.c=1');
@@ -704,6 +709,86 @@ describe('vikatilanteet', () => {
     assert.equal(sim.relays[2], true, '11:10 hinta 7 c');
   });
 
+  test('laite ilman yhtään lähtöä (404): ei jatkuvaa uudelleenyritystä, tieto käyttöliittymälle (v11)', () => {
+    const sim = boot({ start: '2026-10-06T10:10:00', switches: [], inst: { mode: 0, m0: { c: 1 }, o: [0] } });
+    assert.equal(sim.status(0).si.oe, 0);
+    assert.equal(sim.status(0).si.cmd, 1);
+    assert.ok(sim.status(0).si.chkTs > 0, 'logiikka merkitään ajetuksi');
+
+    sim.advanceTo('2026-10-06T13:10:00');
+    assertAlive(sim);
+    assert.equal(sim.switchLog.length, 4, 'yksi yritys tunnissa');
+  });
+
+  test('laite ilman yhtään lähtöä (404), kolme ohjausta: kaikki ajetaan, skripti ei jää varatuksi (v11)', () => {
+    const sim = boot({
+      start: '2026-10-06T10:10:00',
+      switches: [],
+      common: { cnt: 3 },
+      inst: { mode: 0, m0: { c: 1 }, o: [0] },
+      kvs: {
+        'porssi-2': { en: 1, mode: 0, m0: { c: 0 }, o: [1] },
+        'porssi-3': { en: 1, mode: 1, m1: { l: 8 }, o: [2] }
+      }
+    });
+    for (let i = 0; i < 3; i++) {
+      assert.ok(sim.status(i).si.chkTs > 0, `ohjaus #${i + 1} ajettu`);
+      assert.equal(sim.status(i).si.oe, i);
+    }
+    const n = sim.switchLog.length;
+    assert.equal(n, 3);
+    //Kymmenen minuutin aikana ei uusia yrityksiä, ja rajapinta vastaa heti (ei 503)
+    sim.advanceTo('2026-10-06T10:20:00');
+    assert.equal(sim.switchLog.length, n);
+    assert.notEqual(sim.request('r=s&i=0').code, 503);
+    assertAlive(sim);
+  });
+
+  test('virtuaalinen kytkin 6200 = boolean:200: ohjataan Boolean.Set-kutsulla (v11)', () => {
+    const sim = boot({ start: '2026-10-06T10:10:00', booleans: [200], inst: { mode: 0, m0: { c: 1 }, o: [6200] } });
+    assert.equal(sim.boolValues[200], true);
+    assert.equal(sim.switchLog.length, 0, 'releitä ei ohjata');
+    assert.equal(sim.status(0).si.oe, -1);
+    assert.ok(sim.status(0).si.chkTs > 0);
+
+    sim.saveConfig(0, { m0: { c: 0 } });
+    assert.equal(sim.boolValues[200], false);
+  });
+
+  test('virtuaalinen kytkin ja rele samassa ohjauksessa, käänteinen ohjaus (v11)', () => {
+    const sim = boot({ start: '2026-10-06T10:10:00', booleans: [200], inst: { mode: 0, m0: { c: 1 }, o: [0, 6200], i: 1 } });
+    assert.equal(sim.relays[0], false);
+    assert.equal(sim.boolValues[200], false);
+    sim.saveConfig(0, { m0: { c: 0 } });
+    assert.equal(sim.relays[0], true);
+    assert.equal(sim.boolValues[200], true);
+  });
+
+  test('virtuaalista kytkintä ei ole: varoitus, ei jatkuvaa uudelleenyritystä (v11)', () => {
+    const sim = boot({ start: '2026-10-06T10:10:00', inst: { mode: 0, m0: { c: 1 }, o: [6205] } });
+    assert.equal(sim.status(0).si.oe, 6205);
+    assert.ok(sim.status(0).si.chkTs > 0);
+    sim.advanceTo('2026-10-06T13:10:00');
+    assertAlive(sim);
+    assert.equal(sim.boolLog.length, 4, 'yksi yritys tunnissa');
+    assert.equal(sim.boolLog[0].id, 205);
+  });
+
+  test('varattu numero 7xxx-9xxx (esim. käsin KVS:ään): puuttuvana lähtönä, ei Boolean.Set-kutsua (v11)', () => {
+    const sim = boot({ start: '2026-10-06T10:10:00', booleans: [200], inst: { mode: 0, m0: { c: 1 }, o: [8200] } });
+    assertAlive(sim);
+    assert.equal(sim.status(0).si.oe, 8200);
+    assert.ok(sim.status(0).si.chkTs > 0);
+    assert.equal(sim.boolLog.length, 0);
+    assert.equal(sim.switchLog[0].id, 8200);
+  });
+
+  test('virtuaalinen kytkin laitteessa ilman releitä (Pill) (v11)', () => {
+    const sim = boot({ start: '2026-10-06T10:10:00', switches: [], booleans: [200], inst: { mode: 0, m0: { c: 1 }, o: [6200] } });
+    assert.equal(sim.boolValues[200], true);
+    assert.equal(sim.status(0).si.oe, -1);
+  });
+
   test('olemattoman lähdön virhe poistuu, kun asetus korjataan', () => {
     const sim = boot({ inst: { mode: 0, m0: { c: 1 }, o: [0, 7] } });
     assert.equal(sim.relays[0], true, 'olemassa oleva lähtö ohjataan');
@@ -903,6 +988,20 @@ describe('historia', () => {
     assert.equal(Buffer.from(sim.historyRaw(0), 'base64').length, 4);
     assert.equal(sim.evaluate('typeof _.h[0]'), 'string');
     assert.equal(new Date(sim.history(0)[0][0] * 1000).toISOString(), new Date('2026-10-06T10:17:00').toISOString());
+  });
+
+  test('historia tiivistetään atob(btoa()):lla rivin lisäyksessä (v11)', () => {
+    const price = (e, d) => d.getHours() % 2;
+    const sim = boot({ start: DAY_BEFORE, inst: { mode: 1, m1: { l: 0 } }, price });
+    runDay(sim, DAY);
+
+    const hist = sim.history(0);
+    assert.equal(hist.length, 24);
+    //Jokaisen rivin lisäys tiivistää koko merkkijonon (pisin 24 riviä = 96 tavua)
+    const packs = sim.atobLog.filter(a => a.pack && a.out % 4 === 0 && a.out <= 96);
+    assert.ok(packs.length >= 24, `tiivistyksiä ${packs.length}`);
+    assert.equal(Math.max(...packs.map(a => a.out)), 96);
+    assert.equal(new Date(hist[23][0] * 1000).getHours(), 23, 'rivit säilyvät järjestyksessä');
   });
 
   for (const hist of [0, 48, 72, 96]) {

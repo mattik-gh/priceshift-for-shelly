@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Ohjausten määrä asetuksena: käytössä olevat ohjaukset luodaan yleisten asetusten
  * (cnt) mukaan, ja käyttämättömät eivät vie muistia.
  */
@@ -17,7 +22,7 @@ describe('ohjausten määrä', () => {
 
     assert.deepEqual(counts(sim), [1, 1, 1, 1, 1]);
     assert.equal(sim.cfg(-1).cnt, 1);
-    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssisahko', 'porssisahko-1']);
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1']);
   });
 
   test('uudessa asennuksessa määrän voi nostaa asetuksista kolmeen', () => {
@@ -27,7 +32,7 @@ describe('ohjausten määrä', () => {
     assertAlive(sim);
 
     assert.deepEqual(counts(sim), [3, 3, 3, 3, 3]);
-    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssisahko', 'porssisahko-1', 'porssisahko-2', 'porssisahko-3']);
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1', 'priceshift-2', 'priceshift-3']);
   });
 
   test('myöhemmin lisätty ohjaus saa oletusasetukset, ei kopiota ohjauksesta #1', () => {
@@ -79,7 +84,7 @@ describe('ohjausten määrä', () => {
     assert.equal(sim.relays[2], true, 'ohjaus #3 toimii');
   });
 
-  test('yleiset asetukset eivät ole luettavissa käynnistyksessä: kaikki kolme ohjausta pysyvät käytössä', () => {
+  test('yleiset asetukset eivät ole luettavissa käynnistyksessä: kaikki ohjaukset (v11: neljä) pysyvät käytössä', () => {
     const sim = createSim({
       kvs: {
         'porssi': '{rikki',
@@ -89,15 +94,27 @@ describe('ohjausten määrä', () => {
     sim.settle();
     assertAlive(sim);
 
-    assert.deepEqual(counts(sim), [3, 3, 3, 3, 3]);
+    assert.deepEqual(counts(sim), [4, 4, 4, 4, 4]);
     assert.equal(sim.relays[2], true, 'ohjaus #3 toimii');
+  });
+
+  test('v11: neljä ohjausta, kukin omalla lähdöllään (esim. Shelly Pro 4PM)', () => {
+    const sim = boot({ switches: [0, 1, 2, 3], common: { cnt: 4 }, inst: { mode: 0, m0: { c: 1 }, o: [0] } });
+    for (let i = 1; i < 4; i++) {
+      sim.saveConfig(i, { en: 1, mode: 0, m0: { c: i % 2 }, o: [i] });
+    }
+    assertAlive(sim);
+    assert.deepEqual(counts(sim), [4, 4, 4, 4, 4]);
+    assert.deepEqual([0, 1, 2, 3].map(i => sim.relays[i]), [true, true, false, true]);
+    assert.equal(sim.status(3).ci.o[0], 3);
+    assert.ok(sim.kvs.has('priceshift-4'));
   });
 
   test('yleiset asetukset eivät ole luettavissa ajon aikana: tallennettu määrä pysyy', () => {
     const sim = boot({ common: { cnt: 2 } });
     assert.deepEqual(counts(sim), [2, 2, 2, 2, 2]);
 
-    sim.kvs.set('porssisahko', '{rikki');
+    sim.kvs.set('priceshift', '{rikki');
     sim.get('r=r&i=0');
     sim.settle();
     assertAlive(sim);
@@ -140,11 +157,11 @@ describe('ohjausten määrä', () => {
   }
 
   test('yksi ohjaus tuoreessa asennuksessa: muiden asetuksia ei luoda KVS:ään', () => {
-    const sim = createSim({ kvs: { porssisahko: "[1,'fi',25.5,0,0,['-'],1,24]" } });
+    const sim = createSim({ kvs: { priceshift: "[1,'fi',25.5,0,0,['-'],1,24]" } });
     sim.settle();
     assertAlive(sim);
 
-    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssisahko', 'porssisahko-1']);
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1']);
     assert.deepEqual(sim.status(0).c.names, ['-']);
   });
 
@@ -183,7 +200,7 @@ describe('ohjausten määrä', () => {
       assert.equal(st.ci.en, 0, 'uusi ohjaus on pois käytöstä');
       assert.equal(st.si.cmd, -1);
       assert.equal(st.ci.m2.ps2, 0, 'asetusrakenne on täydellinen');
-      assert.ok(sim.kvs.has(`porssisahko-${i + 1}`), 'asetukset tallennetaan KVS:ään');
+      assert.ok(sim.kvs.has(`priceshift-${i + 1}`), 'asetukset tallennetaan KVS:ään');
     }
     assert.deepEqual(sim.status(0).c.names, ['-', '-', '-']);
     assert.notEqual(sim.evaluate('_.c.i[1].m2 === _.c.i[0].m2'), true, 'ohjaukset eivät jaa asetusolioita');
@@ -205,12 +222,13 @@ describe('ohjausten määrä', () => {
     assert.equal(sim.relays[1], true);
   });
 
-  for (const value of [0, 4, 99, -1, 'abc', null, 2.7]) {
+  for (const value of [0, 5, 99, -1, 'abc', null, 2.7]) {
     test(`virheellinen tai liian suuri määrä (${JSON.stringify(value)}) korjataan`, () => {
       const sim = boot({ common: { cnt: value }, inst: { mode: 0, m0: { c: 1 } } });
       assertAlive(sim);
 
-      const expected = value === 2.7 ? 2 : 3;
+      //v11: enintään 4 (ennen 3)
+      const expected = value === 2.7 ? 2 : 4;
       assert.equal(sim.status(0).c.cnt, expected);
       assert.equal(sim.evaluate('instCnt'), expected);
       assert.equal(sim.cfg(-1).cnt, expected, 'korjattu arvo tallennetaan');

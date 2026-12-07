@@ -1,11 +1,16 @@
 /**
- * Shelly-simulaattori shelly-porssisahko-skriptin testaamiseen ilman laitetta.
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
+ * Shelly-simulaattori PriceShift-skriptin testaamiseen ilman laitetta.
  *
- * Lataa skriptin sellaisenaan (src/shelly-porssisahko.js tai jokin
+ * Lataa skriptin sellaisenaan (src/priceshift.js tai jokin
  * src/after-build/ -versio) Noden vm-kontekstiin ja tarjoaa sille
  * simuloidut Shelly-rajapinnat:
  *
- *  - Shelly.call: KVS.Get / KVS.Set / Switch.Set / HTTP.GET
+ *  - Shelly.call: KVS.Get / KVS.Set / KVS.Delete / Switch.Set / HTTP.GET / HTTP.Request (GET)
  *  - Shelly.getComponentStatus / getComponentConfig / getCurrentScriptId
  *  - Timer.set / Timer.clear
  *  - HTTPServer.registerEndpoint
@@ -28,7 +33,7 @@ const zlib = require('node:zlib');
 const { eleringCsv, defaultPrice } = require('./elering');
 
 const ROOT = path.join(__dirname, '..', '..');
-const MAIN_SCRIPT = path.join(ROOT, 'src', 'shelly-porssisahko.js');
+const MAIN_SCRIPT = path.join(ROOT, 'src', 'priceshift.js');
 const STATICS_DIR = path.join(ROOT, 'src', 'statics');
 const MAIN_PLACEHOLDER = '//__REPLACED_WITH_MAIN_CODE__';
 
@@ -49,10 +54,19 @@ const MAX_CALLS = 5;
  * @param {string?} main vaihtoehtoinen pääskripti (esim. vanha versio vertailua varten)
  */
 function loadSource(script, main) {
+  //v11: koontiversiota vastaan (SIM_MAIN) lisäosa ladataan valmiina tiedostona dist/addons/, jossa lisäosan koodi on
+  //tiivistetty (ks. compactAddon, after-build.js) ja pääskripti on jo mukana
+  if (script && !main && process.env.SIM_MAIN && !fs.existsSync(script)) {
+    const built = path.join(path.dirname(process.env.SIM_MAIN), 'addons', script);
+    if (fs.existsSync(built)) {
+      return fs.readFileSync(built, 'utf8');
+    }
+  }
+
   let code = fs.readFileSync(main ?? process.env.SIM_MAIN ?? MAIN_SCRIPT, 'utf8');
 
   code = code.replace(/#\[(.*?)\]/g, (m, file) =>
-    zlib.gzipSync(fs.readFileSync(path.join(STATICS_DIR, file))).toString('base64'));
+    zlib.gzipSync(fs.readFileSync(path.join(STATICS_DIR, file)).toString().replace(/__V__/g, 'sim')).toString('base64'));
 
   if (script) {
     let file = fs.existsSync(script) ? script : path.join(ROOT, 'src', 'after-build', script);
@@ -65,6 +79,25 @@ function loadSource(script, main) {
   }
 
   return code;
+}
+
+/**
+ * Koontiversion ylätason nimet: alkuperäinen nimi -> lyhennetty nimi (shelly-builder.js kirjoittaa ne
+ * hakemistoon dist/names). Testit lukevat sisäisiä arvoja alkuperäisillä nimillä, ks. sim.evaluate
+ * Lähdekoodia ajettaessa (tai opts.main annettuna) tyhjä: nimet ovat sellaisenaan
+ *
+ * @param {string?} main opts.main
+ */
+function distNames(main) {
+  if (main || !process.env.SIM_MAIN) {
+    return {};
+  }
+  const file = path.join(path.dirname(process.env.SIM_MAIN), 'names', path.basename(process.env.SIM_MAIN, '.js') + '.names.json');
+
+  if (!fs.existsSync(file)) {
+    throw new Error(`${file} puuttuu. Tee ensin: npm run build`);
+  }
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
 /**
@@ -88,8 +121,8 @@ function merge(a, b) {
  * @param {object} opts
  * @param {string|number|Date} opts.start kellonaika käynnistyessä (paikallista aikaa, esim. "2026-10-05T10:00:00")
  * @param {object} opts.kvs KVS:n alkusisältö, esim. { porssi: {...}, "porssi-1": {...} } (oliot tai merkkijonot)
- * @param {string} opts.script after-build -skripti (esim. "shelly-porssisahko-addon-temp.js")
- * @param {string} opts.main vaihtoehtoinen pääskriptin polku (oletus src/shelly-porssisahko.js)
+ * @param {string} opts.script after-build -skripti (esim. "priceshift-addon-temperature.js")
+ * @param {string} opts.main vaihtoehtoinen pääskriptin polku (oletus src/priceshift.js)
  * @param {string} opts.prelude koodi, joka ajetaan ennen skriptiä (esim. "let INSTANCE_COUNT = 1;")
  * @param {string} opts.user koodi, joka liitetään skriptin perään (esim. USER_OVERRIDE-funktio)
  * @param {string} opts.priceUrl hakuosoitteen alku Eleringin osoitteen tilalle (lainausmerkkeineen), esim. '"http://localhost/script/2/prices?fields="'
@@ -138,6 +171,16 @@ function createSim(opts = {}) {
     components: Object.assign({}, opts.components),
     /** Olemassa olevat lähdöt */
     switches: opts.switches ?? [0, 1, 2],
+    /** Virtuaaliset boolean-komponentit (numerot) ja niiden arvot sekä Boolean.Set-kutsut (v11) */
+    booleans: opts.booleans ?? [],
+    boolValues: {},
+    boolLog: [],
+    /** true = KVS.Set epäonnistuu (esim. täysi KVS) */
+    kvsSetFail: false,
+    /** v11: KVS-kirjoitukset järjestyksessä, esim. ['Delete porssisahko', 'Set priceshift'] */
+    kvsLog: [],
+    /** v11: avaimet, joiden KVS.Get epäonnistuu (muu virhe kuin puuttuva avain) */
+    kvsGetFailKeys: [],
     /** true = Switch.Set epäonnistuu (muu virhe kuin olematon lähtö) */
     switchFail: false,
     /** lähdöt, joiden Switch.Set epäonnistuu (muu virhe kuin olematon lähtö) */
@@ -163,7 +206,9 @@ function createSim(opts = {}) {
       /** jos asetettu, tämä palautetaan sellaisenaan: (url) => csv-merkkijono (null = oletusvastaus) */
       body: null,
       /** muiden kuin Elering-pyyntöjen käsittelijä: (url) => { code, body } */
-      other: null
+      other: null,
+      /** v11: oman proxyn (fields=px) pyyntöjen käsittelijä: (url, headers) => { code, body, headers }, null = kuten Elering */
+      px: null
     }
   };
 
@@ -326,9 +371,11 @@ function createSim(opts = {}) {
     //(mitattu laitteella: JSON-vastaus tuli kentässä body)
     if (url.indexOf('http://localhost/script/') === 0) {
       let path = url.split('?')[0].substring('http://localhost/script/'.length).split('/');
-      let r = sim.request(url.includes('?') ? url.substring(url.indexOf('?') + 1) : '', path[1] ?? '');
+      //Otsakkeet kuten laite antaa ne skriptille: [[nimi, arvo], ...] (v11: proxyn avain)
+      let r = sim.request(url.includes('?') ? url.substring(url.indexOf('?') + 1) : '', path[1] ?? '', Object.entries(params.headers || {}));
       let type = (r.headers.find(h => h[0] === 'Content-Type') || [])[1] || '';
-      let res = { code: r.code, message: '', headers: {} };
+      //v11: vastauksen otsakkeet kuten laitteella (esim. proxyn Retry-After)
+      let res = { code: r.code, message: '', headers: Object.fromEntries(r.headers || []) };
 
       if (type === 'application/octet-stream') {
         res.body_b64 = Buffer.from(r.body ?? '', 'utf8').toString('base64');
@@ -339,25 +386,30 @@ function createSim(opts = {}) {
     }
 
     //Muut kuin Elering-pyynnöt (esim. Open-Meteo) ohjataan net.other-käsittelijälle
-    if (!url.includes('elering.ee')) {
+    //v11: oman hintaproxyn pyynnöt (fields=px) vastaavat kuten Elering, ja ne kirjataan hakulokiin
+    if (!url.includes('elering.ee') && !/[?&]fields=px&/.test(url)) {
       sim.otherHttpLog.push({ t: now, url });
       let other = net.other ? net.other(url) : null;
 
       if (!other) {
         return { delay: net.delay, res: { code: 404, message: 'Not Found', headers: {}, body: '' } };
       }
+      //v11: kutsun virhe ilman vastausta (esim. aikakatkaisu), viestissä voi olla osoite kuten laitteella
+      if (other.err) {
+        return { delay: net.delay, err: other.err, msg: other.msg || '' };
+      }
       return {
         delay: net.delay,
         res: {
           code: other.code ?? 200,
           message: 'OK',
-          headers: {},
+          headers: other.headers || {},
           body: typeof other.body === 'string' ? other.body : JSON.stringify(other.body)
         }
       };
     }
 
-    let entry = { t: now, url, bytes: 0, b64: 0 };
+    let entry = { t: now, url, bytes: 0, b64: 0, method: params.method || 'GET', headers: params.headers || null };
     sim.httpLog.push(entry);
 
     if (net.mode === 'timeout') {
@@ -365,6 +417,12 @@ function createSim(opts = {}) {
     }
     if (net.mode === 'error') {
       return { delay: net.delay, err: -1, msg: 'Connection error: -1' };
+    }
+    //v11: oman proxyn vastaus muualta, esim. toiselta simulaattorilta (toinen PriceShift johtajana):
+    //(url, headers) => { code, body, headers } - teksti kentässä body kuten laitteella
+    if (net.px && /[?&]fields=px&/.test(url)) {
+      let r = net.px(url, params.headers || {});
+      return { delay: net.delay, res: { code: r.code, message: '', headers: r.headers || {}, body: r.body ?? '' } };
     }
     //net.res: vastaus sellaisenaan (esim. virhesivu), { code, body tai body_b64, headers }
     if (net.res) {
@@ -404,21 +462,41 @@ function createSim(opts = {}) {
 
     switch (method) {
       case 'KVS.Get':
+        if (sim.kvsGetFailKeys.includes(params.key)) {
+          return { err: -1, msg: 'sim: KVS.Get failed' };
+        }
         if (!sim.kvs.has(params.key)) {
           return { err: -105, msg: `Argument 'key', value '${params.key}' not found !` };
         }
         return { res: { etag: 'sim', value: sim.kvs.get(params.key) } };
+
+      case 'KVS.Delete':
+        sim.kvsLog.push('Delete ' + params.key);
+        if (!sim.kvs.has(params.key)) {
+          return { err: -105, msg: `Argument 'key', value '${params.key}' not found !` };
+        }
+        sim.kvs.delete(params.key);
+        return { res: { rev: 1 } };
 
       case 'KVS.Set':
         //Laite: arvon raja on 253 tavua, ja jokainen " ja \\ lasketaan kahtena (mitattu laiteohjelmistolla 2.0.1)
         if (typeof params.value === 'string' && kvsLength(params.value) > 253) {
           return { err: -103, msg: `Invalid argument 'value': length should be less than 255!` };
         }
+        sim.kvsLog.push('Set ' + params.key);
+        if (sim.kvsSetFail) {
+          return { err: -1, msg: 'sim: KVS.Set failed' };
+        }
         sim.kvs.set(params.key, params.value);
         return { res: { etag: 'sim', rev: 1 } };
 
       case 'Switch.Set': {
         //Laite: olematon lähtö -> -105 "Argument 'id', value 5 not found!" (mitattu laitteella)
+        //Laite, jossa ei ole yhtään lähtöä (esim. Shelly The Pill ilman oheislaitteita): 404 (mitattu, laiteohjelmisto 1.8.99)
+        if (sim.switches.length === 0) {
+          sim.switchLog.push({ t: now, id: params.id, on: !!params.on, ok: false });
+          return { err: 404, msg: 'No handler for Switch.Set' };
+        }
         let exists = sim.switches.includes(params.id);
         let ok = exists && !sim.switchFail && !sim.switchFailIds.includes(params.id);
         sim.switchLog.push({ t: now, id: params.id, on: !!params.on, ok });
@@ -434,7 +512,29 @@ function createSim(opts = {}) {
         return { res: { was_on } };
       }
 
+      case 'Boolean.Set': {
+        //Laite: olematon komponentti -> -105 "Argument 'id', value 205 not found!" (mitattu Pill ja plugi)
+        let exists = sim.booleans.includes(params.id);
+        sim.boolLog.push({ t: now, id: params.id, value: !!params.value, ok: exists });
+
+        if (!exists) {
+          return { err: -105, msg: `Argument 'id', value ${params.id} not found!` };
+        }
+        sim.boolValues[params.id] = !!params.value;
+        return { res: null };
+      }
+
       case 'HTTP.GET':
+        return httpGet(params);
+
+      case 'HTTP.Request':
+        //Laite: otsakkeet pitää antaa objektina (taulukko -> virhe -103), User-Agent korvataan laitteen omalla
+        if (params.headers !== undefined && (typeof params.headers !== 'object' || params.headers === null || Array.isArray(params.headers))) {
+          return { err: -103, msg: "invalid headers : Invalid argument 'headers': Headers is not an object!" };
+        }
+        if (params.method !== 'GET') {
+          return { err: -114, msg: `Simulaattori tukee vain GET-pyyntöä (${params.method})` };
+        }
         return httpGet(params);
 
       case 'Script.Stop':
@@ -460,7 +560,12 @@ function createSim(opts = {}) {
         callsInProgress--;
 
         if (callback) {
-          callback(r.err ? null : r.res, r.err ?? 0, r.err ? r.msg : '', userdata);
+          inCall = method;
+          try {
+            callback(r.err ? null : r.res, r.err ?? 0, r.err ? r.msg : '', userdata);
+          } finally {
+            inCall = '';
+          }
         }
       });
     },
@@ -529,9 +634,10 @@ function createSim(opts = {}) {
    *
    * @param {string} query kyselyosa ilman ?-merkkiä
    * @param {string} name endpointin nimi (tyhjä = pääskriptin rajapinta)
+   * @param {Array} headers pyynnön otsakkeet [[nimi, arvo], ...] kuten laite antaa ne skriptille
    * @returns {{ code: number, body: string, headers: Array }}
    */
-  sim.request = (query = '', name = '') => {
+  sim.request = (query = '', name = '', headers = []) => {
     let result = { code: 0, body: '', headers: [], sent: false };
     let endpoint = endpoints[name];
 
@@ -554,7 +660,7 @@ function createSim(opts = {}) {
     };
 
     try {
-      endpoint({ method: 'GET', query, headers: [], body: '' }, response);
+      endpoint({ method: 'GET', query, headers, body: '' }, response);
     } catch (err) {
       crash(err);
     }
@@ -690,6 +796,8 @@ function createSim(opts = {}) {
    * Tulos kopioidaan JSON:n kautta, jotta sitä voi verrata assertilla.
    */
   sim.evaluate = (expr) => {
+    //Koontiversiossa ylätason nimet ovat lyhennettyjä (ei ominaisuuksien nimiä, esim. _.si[0].cmd)
+    expr = expr.replace(/(?<![\w$.])[A-Za-z_$][\w$]*/g, (name) => Object.hasOwn(names, name) ? names[name] : name);
     let res = vm.runInContext(`JSON.stringify(${expr})`, context);
     return res === undefined ? undefined : JSON.parse(res);
   };
@@ -708,6 +816,11 @@ function createSim(opts = {}) {
     sim.kvs.set(key, typeof value === 'string' ? value : JSON.stringify(value));
   }
 
+  //Viimeisimmät btoa-tulokset (atob(btoa(x)) tunnistetaan atobLogissa)
+  const btoaOut = [];
+  //Shelly.call-kutsun vastauskäsittelijä, jota ajetaan parhaillaan ('' = ei mikään)
+  let inCall = '';
+
   const context = vm.createContext({
     Shelly,
     Timer,
@@ -715,10 +828,18 @@ function createSim(opts = {}) {
     Date: SimDate,
     atob: (s) => {
       let res = Buffer.from(s, 'base64').toString('latin1');
-      sim.atobLog.push({ t: now, in: s.length, out: res.length });
+      //pack: skriptin oman merkkijonon tiivistys atob(btoa(x)), ei vastauksen purku
+      sim.atobLog.push({ t: now, in: s.length, out: res.length, pack: btoaOut.includes(s), call: inCall });
       return res;
     },
-    btoa: (s) => Buffer.from(s, 'latin1').toString('base64'),
+    btoa: (s) => {
+      let res = Buffer.from(s, 'latin1').toString('base64');
+      btoaOut.push(res);
+      if (btoaOut.length > 8) {
+        btoaOut.shift();
+      }
+      return res;
+    },
     console: {
       log: (...args) => log(args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' '))
     }
@@ -728,13 +849,15 @@ function createSim(opts = {}) {
 
   /**
    * Ajaa toisen, erillisen skriptin samassa laitteessa (omat muuttujat, yhteinen KVS, ajastimet ja RPC)
-   * Esim. src/after-build/shelly-porssisahko-config.js
+   * Esim. src/after-build/priceshift-kvs-config.js
    *
    * @param {string} code skriptin lähdekoodi
    */
   sim.runScript = (code, filename = 'script2.js') => {
     const other = vm.createContext({
       Shelly, Timer, HTTPServer, Date: SimDate,
+      atob: (x) => Buffer.from(x, 'base64').toString('latin1'),
+      btoa: (x) => Buffer.from(x, 'latin1').toString('base64'),
       console: { log: (...args) => log(args.map(a => typeof a === 'string' ? a : JSON.stringify(a)).join(' ')) }
     });
     vm.runInContext(ENGINE_QUIRKS, other);
@@ -742,6 +865,7 @@ function createSim(opts = {}) {
     return other;
   };
 
+  const names = distNames(opts.main);
   let code = (opts.prelude ? opts.prelude + '\n' : '')
     + loadSource(opts.script, opts.main)
     + (opts.user ? '\n' + opts.user : '');
@@ -755,7 +879,7 @@ function createSim(opts = {}) {
   }
 
   vm.runInContext(ENGINE_QUIRKS, context);
-  vm.runInContext(code, context, { filename: opts.script ?? 'shelly-porssisahko.js' });
+  vm.runInContext(code, context, { filename: opts.script ?? 'priceshift.js' });
 
   return sim;
 }
@@ -789,15 +913,15 @@ function kvsSwap(value) {
   return value.replace(/["']/g, (m) => m == '"' ? "'" : '"');
 }
 
-/** KVS-avain: -1 = yleiset asetukset, 0..2 = ohjaukset. old = version 3.x avain */
+/** KVS-avain: -1 = yleiset asetukset, 0..2 = ohjaukset. old = 10: version 10 avain, muu tosi arvo: version 3.x avain */
 function kvsKey(inst, old) {
-  return (old ? 'porssi' : 'porssisahko') + (inst >= 0 ? `-${inst + 1}` : '');
+  return (old === 10 ? 'porssisahko' : old ? 'porssi' : 'priceshift') + (inst >= 0 ? `-${inst + 1}` : '');
 }
 
 //Asetusten järjestys listamuodossa (ks. pack() skriptissä). Testien oma toteutus, jotta skriptin toteutus tulee verrattua siihen.
 const KVS_M2 = ['p', 'c', 'l', 's', 'm', 'ps', 'pe', 'ps2', 'pe2', 'c2', 's2'];
 const KVS_INST = ['en', 'mode', 'm0', 'm1', 'm2', 'b', 'e', 'o', 'f', 'fc', 'i', 'm', 'oc', 'q'];
-const KVS_COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de'];
+const KVS_COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de', 'th', 'wd', 'dw', 'nw'];
 
 /** Asetukset oliosta KVS:n listamuotoon (tekstinä) */
 function kvsPack(inst, cfg) {

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Asetussivun (src/statics/tab-config.js) tallennuksen testit.
  *
  * Sivun koodi ajetaan kevyessä DOM-korvikkeessa: kentille annetaan arvot,
@@ -113,7 +118,7 @@ function configPage(state) {
     async save() {
       calls.length = 0;
       await listeners['save:click']();
-      const call = calls.find(c => c.includes('KVS.Set?key="porssisahko-1"'));
+      const call = calls.find(c => c.includes('KVS.Set?key="priceshift-1"'));
       if (!call) {
         return null;
       }
@@ -369,15 +374,15 @@ describe('asetussivu: asetusten enimmäispituus (Shellyn raja 253 tavua per arvo
     assert.ok(saved);
 
     const calls = p.calls.filter(c => c.includes('KVS.Set'));
-    assert.match(calls[0], /KVS\.Set\?key="porssisahko-1"&value="/);
-    assert.match(calls[1], /KVS\.Set\?key="porssisahko"&value="/);
+    assert.match(calls[0], /KVS\.Set\?key="priceshift-1"&value="/);
+    assert.match(calls[1], /KVS\.Set\?key="priceshift"&value="/);
     const values = calls.map(kvsValue);
     assert.ok(values.every(v => v.startsWith('[1,') && !v.includes('{')), values.join(' | '));
-    assert.equal(values[1], "[1,'fi',24,7.45,5.68,['Vaja eli \\'Liiteri\\'','-','-'],3,24,0,1101,331,7,22]");
+    assert.equal(values[1], "[1,'fi',24,7.45,5.68,['Vaja eli \\'Liiteri\\'','-','-'],3,24,0,1101,331,7,22,0,127,null,null]");
 
     //Kirjoitetaan arvot laitteelle kuten selain tekee ja pyydetään skriptiä lataamaan ne
-    sim.kvs.set('porssisahko-1', values[0]);
-    sim.kvs.set('porssisahko', values[1]);
+    sim.kvs.set('priceshift-1', values[0]);
+    sim.kvs.set('priceshift', values[1]);
     sim.get('r=r&i=0');
     sim.settle();
     assertAlive(sim);
@@ -388,7 +393,7 @@ describe('asetussivu: asetusten enimmäispituus (Shellyn raja 253 tavua per arvo
     assert.equal(st.c.vat, 24);
     assert.deepEqual(st.c.names, ['Vaja eli "Liiteri"', '-', '-']);
     //Skripti ei kirjoita ehjiä asetuksia uudelleen, ja sen oma muoto on sama kuin asetussivun
-    assert.equal(sim.kvs.get('porssisahko-1'), values[0]);
+    assert.equal(sim.kvs.get('priceshift-1'), values[0]);
     assert.equal(kvsPack(0, st.ci), values[0]);
     assert.equal(kvsPack(-1, st.c), values[1]);
   });
@@ -396,7 +401,7 @@ describe('asetussivu: asetusten enimmäispituus (Shellyn raja 253 tavua per arvo
   test('skriptin lähettämien asetusten avaimet ovat aina tallennusjärjestyksessä', () => {
     const INST = ['en', 'mode', 'm0', 'm1', 'm2', 'b', 'e', 'o', 'f', 'fc', 'i', 'm', 'oc', 'q'];
     const M2 = ['p', 'c', 'l', 's', 'm', 'ps', 'pe', 'ps2', 'pe2', 'c2', 's2'];
-    const COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de'];
+    const COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de', 'th', 'wd', 'dw', 'nw'];
     const check = (sim, what) => {
       const st = sim.status(0);
       assert.deepEqual(Object.keys(st.ci), INST, what);
@@ -442,6 +447,24 @@ describe('asetussivu: asetusten enimmäispituus (Shellyn raja 253 tavua per arvo
     q.el('outs').value = '0';
     q.el('n').value = 'a'.repeat(80);
     assert.ok(await q.save());
+  });
+
+  test('pahin tapaus mahtuu myös neljällä virtuaalisella kytkimellä (v11: 6200...)', async () => {
+    const p = page({ mode: 2 });
+    fillMax(p, '6200, 6201, 6202, 6203');
+    p.type('vat', '99.99');
+    p.type('day', '999.99');
+    p.type('night', '999.99');
+    p.el('n').value = 'ä'.repeat(30);
+
+    const saved = await p.save();
+    assert.ok(saved, 'asetukset tallennettiin');
+    assert.deepEqual([...saved.o], [6200, 6201, 6202, 6203]);
+    const lengths = p.calls.filter(c => c.includes('KVS.Set')).map(c => kvsLength(kvsValue(c)));
+    assert.ok(lengths.every(l => l <= 253), `pituudet ${lengths.join(' ja ')} tavua`);
+    assert.ok(lengths[0] + 14 <= 253, `ohjauksen asetukset pakko-ohjaustunteineen ${lengths[0] + 14} tavua`);
+    //Kenttään mahtuu lista välilyönteineen (6200, 6201, 6202, 6203 = 22 merkkiä)
+    assert.match(fs.readFileSync(path.join(__dirname, '..', 'src', 'statics', 'tab-config.html'), 'utf8'), /<input type="text" id="outs" maxlength="24">/);
   });
 
   test('liian pitkiä asetuksia ei kirjoiteta lainkaan, ja syy kerrotaan', async () => {
@@ -685,6 +708,7 @@ describe('asetussivu: ohjattavat lähdöt', () => {
     '1': [1],
     '0,1': [0, 1],
     '0,1,100': [0, 1, 100],
+    '201,6200,6999': [201, 6200, 6999],
     '1,2,': [1, 2],
     ',1,2': [1, 2],
     ',,3,,': [3],
@@ -707,7 +731,8 @@ describe('asetussivu: ohjattavat lähdöt', () => {
     });
   }
 
-  for (const input of ['a', '0;1', '0 1', '1,,2', '1.5', '-1', '0,1,2,3,4']) {
+  //v11: 7000... varattu myöhempään käyttöön (6000... = virtuaaliset kytkimet)
+  for (const input of ['a', '0;1', '0 1', '1,,2', '1.5', '-1', '0,1,2,3,4', '7000', '8200', '0,9999', '7200,1', '10000', '06200,99999']) {
     test(`"${input}" hylätään eikä mitään tallenneta`, async () => {
       const p = page();
       p.el('outs').value = input;
@@ -784,7 +809,7 @@ describe('asetussivu: ohjausten määrä', () => {
 
     p.el('cnt').value = '1';
     await p.save();
-    const call = p.calls.find(c => c.includes('KVS.Set?key="porssisahko"&'));
+    const call = p.calls.find(c => c.includes('KVS.Set?key="priceshift"&'));
     const common = kvsUnpack(-1, kvsValue(call));
     assert.equal(common.cnt, 1);
   });
@@ -798,7 +823,7 @@ describe('asetussivu: historian pituus', () => {
 
     p.el('hist').value = '96';
     await p.save();
-    const call = p.calls.find(c => c.includes('KVS.Set?key="porssisahko"&'));
+    const call = p.calls.find(c => c.includes('KVS.Set?key="priceshift"&'));
     const common = kvsUnpack(-1, kvsValue(call));
     assert.equal(common.hist, 96);
   });
@@ -1055,48 +1080,64 @@ describe('tilasivu: varoitus puuttuvasta lähdöstä', () => {
 });
 
 describe('asetussivu: siirtotuote (v10)', () => {
+  //v11: siirtotuote ja päivämaksun viikonpäivät ovat yhdessä valinnassa: arvo = tt * 256 + wd. Vaihtoehdot ja maksujen
+  //kellonajat tulevat tiedostosta tab-config-ext.js (ks. ui-config-ext.test.js) - tässä tab-config.js:n täyttö ja tallennus
   const pageWith = (common) => configPage(boot({ inst: { mode: 0 }, common }).status(0));
   const commonSaved = (p) => {
-    const call = p.calls.find(c => c.includes('KVS.Set?key="porssisahko"'));
+    const call = p.calls.find(c => c.includes('KVS.Set?key="priceshift"'));
     return call ? kvsUnpack(-1, kvsValue(call)) : null;
   };
 
-  test('aikasiirto: valinta ja maksujen kellonajat', () => {
-    const p = pageWith({});
-    assert.equal(p.el('tt').value, 0);
-    assert.equal(p.el('tt-d').innerHTML, '(joka päivä 07-22)');
-    assert.equal(p.el('tt-n').innerHTML, '(joka päivä 22-07)');
+  test('valinta täytetään siirtotuotteesta ja viikonpäivistä (aiemmat asetukset: kausisiirto ma-la, aikasiirto joka päivä)', () => {
+    assert.equal(pageWith({}).el('tt').value, 127);
+    assert.equal(pageWith({ tt: 1 }).el('tt').value, 256 + 126);
+    assert.equal(pageWith({ wd: 62 }).el('tt').value, 62);
+    assert.equal(pageWith({ tt: 1, wd: 62 }).el('tt').value, 256 + 62);
   });
 
-  test('kausisiirto: kausi, viikonpäivät ja kellonajat näkyvät maksujen kohdalla', () => {
-    const p = pageWith({ tt: 1 });
-    assert.equal(p.el('tt').value, 1);
-    assert.equal(p.el('tt-d').innerHTML, '(1.11. - 31.3. ma-la 07-22)');
-    assert.equal(p.el('tt-n').innerHTML, '(muu aika)');
-  });
-
-  test('tekstit vaihtuvat valinnan mukaan ennen tallennusta, ja omat päivät ja kellonajat näkyvät', () => {
+  test('tallennus: valinta tallentuu siirtotuotteeksi ja viikonpäiviksi, ja skriptillä asetetut kausi ja kellonajat säilyvät', async () => {
     const p = pageWith({ ss: 1115, se: 315, ds: 6, de: 21 });
-    assert.equal(p.el('tt-d').innerHTML, '(joka päivä 06-21)');
-    p.change('tt', '1');
-    assert.equal(p.el('tt-d').innerHTML, '(15.11. - 15.3. ma-la 06-21)');
-    assert.equal(p.el('tt-n').innerHTML, '(muu aika)');
-    p.change('tt', '0');
-    assert.equal(p.el('tt-n').innerHTML, '(joka päivä 21-06)');
-  });
-
-  test('muut kaudet ja kellonajat näkyvät oikein', () => {
-    assert.equal(pageWith({ tt: 1, ss: 1010, se: 215, ds: 9, de: 14 }).el('tt-d').innerHTML, '(10.10. - 15.2. ma-la 09-14)');
-    assert.equal(pageWith({ tt: 1, ss: 810, se: 229, ds: 6, de: 18 }).el('tt-d').innerHTML, '(10.8. - 29.2. ma-la 06-18)');
-    assert.equal(pageWith({ ds: 6, de: 18 }).el('tt-n').innerHTML, '(joka päivä 18-06)');
-  });
-
-  test('tallennus: valinta tallentuu, ja skriptillä asetetut päivät ja kellonajat säilyvät', async () => {
-    const p = pageWith({ ss: 1115, se: 315, ds: 6, de: 21 });
-    p.change('tt', '1');
+    p.el('tt').value = String(256 + 62);
     await p.save();
     const c = commonSaved(p);
     assert.ok(c, 'yleiset asetukset tallennettiin');
-    assert.deepEqual([c.tt, c.ss, c.se, c.ds, c.de], [1, 1115, 315, 6, 21]);
+    assert.deepEqual([c.tt, c.wd, c.ss, c.se, c.ds, c.de], [1, 62, 1115, 315, 6, 21]);
+  });
+
+  test('tallennus: etäasetuksen vaihtoehto (arvo 190) tallentuu siirtotuotteeksi ja viikonpäiviksi, kausi ja kellonajat säilyvät', async () => {
+    const p = pageWith({ wd: 127, ds: 7, de: 23 });
+    p.el('tt').value = '190';
+    await p.save();
+    const c = commonSaved(p);
+    assert.deepEqual([c.tt, c.wd, c.ss, c.se, c.ds, c.de], [0, 190, 1101, 331, 7, 23]);
+  });
+
+  test('tallennus: valmiin tariffin arvo (k * 512 + tt * 256 + wd) tallentuu siirtotuotteeksi ja viikonpäiviksi', async () => {
+    for (const [v, tt, wd] of [[5 * 512 + 256 + 62, 1, 62], [4 * 512 + 190, 0, 190], [7 * 512 + 42, 0, 42], [6 * 512 + 256 + 126, 1, 126]]) {
+      const p = pageWith({});
+      p.el('tt').value = String(v);
+      await p.save();
+      const c = commonSaved(p);
+      assert.deepEqual([c.tt, c.wd], [tt, wd], String(v));
+    }
+  });
+
+  test('muiden päivien maksut asetettu (dw, nw): siirtomaksuja ei muokata sivulla, tallennus säilyttää ne', async () => {
+    let p = pageWith({ wd: 62, dw: 2, nw: 0.5, day: 4, night: 3 });
+    assert.deepEqual(['tt', 'day', 'night'].map(id => p.el(id).disabled), [true, true, true]);
+    p.type('vat', '10');
+    await p.save();
+    const c = commonSaved(p);
+    assert.deepEqual([c.vat, c.tt, c.wd, c.day, c.night, c.dw, c.nw], [10, 0, 62, 4, 3, 2, 0.5]);
+    p = pageWith({ wd: 62 });
+    assert.deepEqual(['tt', 'day', 'night'].map(id => p.el(id).disabled), [false, false, false], 'ilman muiden päivien maksuja muokattavissa');
+  });
+
+  test('tallennus: bitti 7 (talviajan tunnit) säilyy', async () => {
+    const p = pageWith({ wd: 128 + 62 });
+    assert.equal(p.el('tt').value, 128 + 62);
+    await p.save();
+    const c = commonSaved(p);
+    assert.deepEqual([c.tt, c.wd], [0, 128 + 62]);
   });
 });

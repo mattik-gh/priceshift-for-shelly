@@ -1,13 +1,14 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0 
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  */
 {
   /** 
@@ -101,19 +102,6 @@
    */
   let addMask = (ids, dec, neg, avg, digits) => {
     ids.forEach(id => qs(id).addEventListener("input", (e) => e.target.value = maskNum(e.target.value, dec, neg, avg, digits)));
-  }
-
-  /**
-   * v10: new - helper that shows the times of the day and night fees by the selected transfer product
-   * Days and hours are not edited on this page (see ss, se, ds and de in the Shelly script)
-   */
-  let checkFees = () => {
-    let c = state.c;
-    let h = (v) => ("" + v).padStart(2, "0");
-    let md = (v) => `${v % 100}.${Math.floor(v / 100)}.`;
-    let tt = n(qs("tt").value);
-    qs("tt-d").innerHTML = "(" + (tt ? `${md(c.ss)} - ${md(c.se)} ${t("ma-la")} ` : t("joka päivä") + " ") + `${h(c.ds)}-${h(c.de)})`;
-    qs("tt-n").innerHTML = "(" + (tt ? t("muu aika") : t("joka päivä") + ` ${h(c.de)}-${h(c.ds)}`) + ")";
   }
 
   /**
@@ -212,8 +200,10 @@
       qs("vat").value = c.vat;
       qs("day").value = c.day;
       qs("night").value = c.night;
-      qs("tt").value = c.tt;
-      checkFees();
+      //v11: transfer product and days of the day fee in one selection (options, the hours and the season: tab-config-ext.js)
+      qs("tt").value = c.tt * 256 + c.wd;
+      //v11: fees of the other days set with priceshift-kvs-transfer-fees.js: the transfer fees are set only with it (see tab-config-ext.js)
+      qs("tt").disabled = qs("day").disabled = qs("night").disabled = c.nw != null;
 
       qs("ci").innerHTML = (inst + 1);
 
@@ -289,7 +279,8 @@
       c.vat = n(qs("vat").value);
       c.day = n(qs("day").value);
       c.night = n(qs("night").value);
-      c.tt = n(qs("tt").value);
+      c.tt = n(qs("tt").value) >> 8 & 1;
+      c.wd = n(qs("tt").value) & 255;
 
       ci.en = qs("en").checked ? 1 : 0;
       c.names[inst] = qs("n").value;
@@ -304,7 +295,8 @@
         outs = "0";
       }
 
-      if (!/^\d+(,\d+)*$/.test(outs)) {
+      //v11: 7000... are reserved for later use (6000... = virtual switches, see setRelay() in the script)
+      if (!/^\d+(,\d+)*$/.test(outs) || /(^|,)([7-9]\d{3}|\d{5,})(,|$)/.test(outs)) {
         throw new Error(t("Ohjattavat lähdöt: anna lähtöjen numerot pilkulla erotettuna (esim. 0 tai 0,1)"));
       }
 
@@ -374,8 +366,8 @@
       }
 
       //Saving settings (both common and instance)
-      let res = await getData(`${SRV}/rpc/KVS.Set?key="porssisahko-${(inst + 1)}"&value="${encodeURIComponent(kvs(ci))}"`);     
-      let res2 = await getData(`${SRV}/rpc/KVS.Set?key="porssisahko"&value="${encodeURIComponent(kvs(c))}"`);
+      let res = await getData(`${SRV}/rpc/KVS.Set?key="priceshift-${(inst + 1)}"&value="${encodeURIComponent(kvs(ci))}"`);     
+      let res2 = await getData(`${SRV}/rpc/KVS.Set?key="priceshift"&value="${encodeURIComponent(kvs(c))}"`);
 
       if (res.code != 200 || res2.code != 200) {
         throw new Error(res.txt + " | " + res2.txt);
@@ -498,7 +490,6 @@
   qs("m2-per").addEventListener("change", (e) => checkCustomPeriodDisplay(e.target.value));
   qs("q").addEventListener("change", (e) => checkResolution(e.target.value));
   qs("mode").addEventListener("change", (e) => checkMode(e.target.value));
-  qs("tt").addEventListener("change", checkFees);
   //Input masks: only expected characters can be entered
   //v10: also the number of digits is limited (before the decimal separator - after it max 2)
   //Hour counts: max 2 digits (and decimal separator if price resolution is 15 or 30 minutes)

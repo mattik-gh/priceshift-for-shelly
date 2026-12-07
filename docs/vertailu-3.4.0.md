@@ -1,8 +1,8 @@
 # Vertailu alkuperäiseen versioon 3.4.0
 
-Tämä dokumentti kuvaa, miten muokattu versio 10.0.0 eroaa alkuperäisestä versiosta 3.4.0 teknisesti: muistin käyttö, suoritusajat, tietorakenteet ja virheiden käsittely. Käyttäjälle näkyvät muutokset ovat [CHANGELOG.md](../CHANGELOG.md)-tiedostossa.
+Tämä dokumentti kuvaa, miten PriceShift eroaa alkuperäisestä versiosta 3.4.0 teknisesti: muistin käyttö, suoritusajat, tietorakenteet ja virheiden käsittely. Mittaukset on tehty PriceShiftin edeltäjällä, muokatulla versiolla 10.0.0, jonka logiikka on sama. Käyttäjälle näkyvät muutokset ovat [CHANGELOG.fi.md](../CHANGELOG.fi.md)-tiedostossa.
 
-Lähdekoodissa muutoskohdat on merkitty kommentilla, joka alkaa `v10:`.
+Lähdekoodissa muutoskohdat on merkitty kommentilla, joka alkaa `v10:` tai `v11:`.
 
 ## Tiivistelmä
 
@@ -56,7 +56,7 @@ Elering-rajapinta on Cloudflaren takana. Cloudflare lisää osaan vastauksista y
 
 Tällöin muistihuippu on noin 2 kilotavua tavallista korkeampi (Pro 2, kolme ohjausta: mitattu 21,8 kilotavua). Ilmiö koskee samalla tavalla alkuperäistä versiota. Skripti ei voi vaikuttaa tähän, koska Shellyn hakukomennossa ei ole valintaa otsakkeiden jättämiseksi pois.
 
-Muistin riittävyyttä kannattaa siis arvioida tämän huipun mukaan: yhdellä ohjauksella noin 20,6 kilotavua, jolloin 25,2 kilotavun rajaan jää noin 4,6 kilotavua, ja kolmella ohjauksella noin 22 kilotavua, jolloin jää noin 3 kilotavua. Lisäosaversioissa huippu on noin 0,6 kilotavua korkeampi.
+Muistin riittävyyttä kannattaa siis arvioida tämän huipun mukaan: yhdellä ohjauksella noin 20,6 kilotavua, jolloin 25,2 kilotavun rajaan jää noin 4,5 kilotavua, ja kolmella ohjauksella noin 22 kilotavua, jolloin jää noin 3 kilotavua. Lisäosaversioissa huippu on noin 0,6 kilotavua korkeampi.
 
 ## Suoritusajat
 
@@ -126,13 +126,14 @@ Jos rivi kirjataan ennen kuin laite on saanut kellonajan, laitteen kello voi nä
 | `_.p` | pakattu merkkijono (ennen rivitaulukko) |
 | `_.h` | pakattu merkkijono (ennen rivitaulukko) |
 | `_.s.p[x]` | uudet kentät `st` ja `sl`; `now`, `avg`, `low`, `high` ja `ts` ennallaan |
-| `_.s` | uudet kentät `errTot`, `errT0`, `errT1`, `errN`, `fB`, `fH`, `fPk`, `fPkTs` ja `fPkH` |
+| `_.s` | uudet kentät `errTot`, `errT0`, `errT1`, `errN`, `fB`, `fH`, `fPk`, `fPkTs` ja `fPkH`, versiossa 11 lisäksi `pe`, `ed`, `ps`, `pd` ja `tr` |
 | `_.si[x]` | uusi kenttä `oe` (lähtö, jota laitteessa ei ole) |
-| `_.c.c` | uudet asetukset `cnt` ja `hist` |
+| `_.c.c` | uudet asetukset `cnt`, `hist`, `tt`, `ss`, `se`, `ds` ja `de`, versiossa 11 lisäksi `th`, `wd`, `dw` ja `nw` |
+| `_.c.x` | uusi versiossa 11: oman hintaproxyn osoite `px` ja avain `pk` |
 | `_.c.i[x]` | uusi asetus `q`; `m2.c` ja `m2.c2` voivat olla desimaalilukuja |
-| `?r=s` | `p` on kaksi base64-merkkijonoa, uusi kenttä `t` (laitteen aika); ohjaukselle, jota ei ole, palautetaan vain `s` ja `c`. Purkufunktiot ulkoiselle ohjelmalle: [unpack.md](unpack.md) |
+| `?r=s` | `p` on kaksi base64-merkkijonoa, uudet kentät `t` (laitteen aika) ja `m` (muisti), versiossa 11 parametri `p=0` jättää hinnat pois; ohjaukselle, jota ei ole, palautetaan vain `s` ja `c`. Purkufunktiot ulkoiselle ohjelmalle: [unpack.fi.md](unpack.fi.md) |
 | `?r=h` | base64-merkkijono |
-| `USER_CONFIG`, `USER_OVERRIDE`, `USER_LOOP` | ennallaan |
+| `USER_CONFIG`, `USER_OVERRIDE`, `USER_LOOP` | ennallaan, versiossa 11 lisäksi `callback(-1)` ohittaa ajon |
 
 Mukana tulevat lisäosat eivät käytä muuttuneita rakenteita.
 
@@ -144,7 +145,7 @@ Mukana tulevat lisäosat eivät käytä muuttuneita rakenteita.
 | Hintahaku epäonnistuu | hinnat tyhjennetään, ohjaus varmuustunneilla | saman päivän aiemmin haetut hinnat pysyvät käytössä |
 | Hintoja ei ole lainkaan ja haku epäonnistuu | varmuustunnit heti ensimmäisestä epäonnistumisesta | varmuustunnit kolmen peräkkäisen epäonnistumisen jälkeen (noin 15 s); sitä ennen lähtöön ei kosketa |
 | Vuorokausi vaihtuu eikä haku onnistu | varmuustunnit | edellisenä päivänä haetut huomisen hinnat otetaan käyttöön |
-| Uusintayritykset katkossa | 3 yritystä heti peräkkäin (0,5 s), 2 min tauko, toistuvasti | 3 yritystä noin 5 s välein, sitten yksi yritys 2 min välein kolmesti, sen jälkeen 10 min välein; onnistuminen, maan vaihto ja vuorokauden vaihtuminen aloittavat alusta |
+| Uusintayritykset katkossa | 3 yritystä heti peräkkäin (0,5 s), 2 min tauko, toistuvasti | 3 yritystä noin 5 s välein, sitten yksi yritys 2 min välein kolmesti, sen jälkeen 10 min välein; onnistuminen, hintalähteen vaihto ja vuorokauden vaihtuminen aloittavat alusta |
 | Vastaus on virhesivu tai virheilmoitus | koko vastaus kopioidaan lokiin (`JSON.stringify`), muisti voi loppua | lokiin vain vastauskoodi ja pituus |
 | Vajaa tai epäjärjestyksessä oleva hintadata | hyväksytään, jos dataa on vähintään 23 tuntia | hylätään; yksittäiset puuttuvat jaksot täytetään edellisellä hinnalla |
 | Rikkinäinen JSON asetuksissa | skripti pysähtyy | aiemmat asetukset pysyvät voimassa |
@@ -167,7 +168,7 @@ Sama skripti toimii Gen 2-, Gen 3- ja Gen 4 -laitteissa, ja skriptimuistin koko 
 
 Tästä syystä raskas laskenta tehdään vain pääsilmukasta: vastauskäsittelijä asettaa pyynnön (`statsReq`), ja silmukka laskee. Pinon ylivuotoa ei voi ottaa kiinni `try/catch`-rakenteella, eikä simulaattori havaitse sitä, joten muutokset kannattaa ajaa myös Gen 2 -laitteella (ks. laitetesti, [test/README.md](../test/README.md)).
 
-Muita laitteilla havaittuja tulkin ominaisuuksia, jotka simulaattori ei toista:
+Muita laitteilla havaittuja tulkin ominaisuuksia, joita simulaattori ei toista:
 
 - `JSON.stringify` antaa virheen "Invalid UTF-8 string", jos merkkijonossa on tavuja, jotka eivät ole kelvollista UTF-8:aa.
 - Lokirivi katkaistaan 128 merkkiin.
@@ -176,28 +177,30 @@ Muita laitteilla havaittuja tulkin ominaisuuksia, jotka simulaattori ei toista:
 
 Laitteen HTTP-pyynnöt ovat kaikissa sukupolvissa samanlaiset (laiteohjelmisto 2.0.1):
 
-- User-Agent on muotoa `<malli>/<laiteohjelmisto> (ShellyOS)`, esimerkiksi `OutdoorPlugSG3/2.0.1 (ShellyOS)` (Outdoor Plug S Gen3), `S1G4/2.0.1 (ShellyOS)` (Shelly 1 Gen4) ja `Pro2/2.0.1 (ShellyOS)` (Pro 2). Skripti ei voi vaihtaa sitä: `HTTP.Request` korvaa annetun User-Agentin laitteen omalla, mutta muut otsakkeet (esimerkiksi `Accept`) menevät perille. Otsakkeet annetaan objektina.
-- `HTTP.GET` lähettää otsakkeista vain `Host`- ja User-Agent-otsakkeen.
+- User-Agent on muotoa `<malli>/<laiteohjelmisto> (ShellyOS)`, esimerkiksi `Pro2/2.0.1 (ShellyOS)` (Pro 2 gen2), `OutdoorPlugSG3/2.0.1 (ShellyOS)` (Outdoor Plug S gen3) ja `S1G4/2.0.1 (ShellyOS)` (Shelly 1 gen4). Skripti ei voi vaihtaa sitä: `HTTP.Request` korvaa annetun User-Agentin laitteen omalla, mutta muut otsakkeet (esimerkiksi `Accept`) menevät perille. Otsakkeet annetaan objektina.
+- `HTTP.GET` lähettää otsakkeista vain `Host`- ja User-Agent-otsakkeen. Skripti hakee hinnat versiosta 11.0.0 alkaen `HTTP.Request`-kutsulla ja lisää otsakkeen `Accept: */*`.
 - Yhteys on TLS 1.2 ilman ALPN:ää eli HTTP/1.1, ja TLS-sormenjälki on kaikissa sukupolvissa sama.
 
 ## Suunnittelupäätökset
 
 | Päätös | Perustelu |
 |---|---|
-| Hintalähteenä edelleen Eleringin CSV-rajapinta | toimii ilman rekisteröitymistä, ja vastaus on JSON-muotoa pienempi. Vastaus tulee Shellylle binäärinä (base64), mitä ei voi kiertää |
+| Suomen ja Baltian hintalähteenä edelleen Eleringin CSV-rajapinta | toimii ilman rekisteröitymistä, ja vastaus on JSON-muotoa pienempi. Vastaus tulee Shellylle binäärinä (base64), mitä ei voi kiertää |
+| Muut hinta-alueet Energy-Chartsista tai omalla proxylla (11.0.0) | Energy-Chartsin vastaus on pieni, ja pääskripti hakee sen suoraan. Nord Poolin JSON-vastaus on noin 11 kt, eikä se mahdu pääskriptin muistiin. Proxyn muistihuippu yksinään on noin 20-21,5 kt, ja pääskriptin rinnalla muisti loppuu. Siksi Nord Pool ja ENTSO-E haetaan omalla proxylla. Proxy antaa hinnat pakattuina samassa muodossa kuin skriptin muistissa (`f=p`), joten pääskriptin ei tarvitse jäsentää niitä |
+| Hintalähteen arvo tarkistetaan sallittujen listalla (11.0.0) | asetuksen arvoa ei liitetä hakuosoitteeseen sellaisenaan, eikä virheellisellä arvolla tehdä pyyntöjä |
 | Hintoja ei tallenneta KVS-muistiin | sähkökatkon jälkeen laitteella ei ole kellonaikaa ennen verkkoyhteyttä, joten tallennetuista hinnoista ei olisi silloin hyötyä |
 | Huomisen hinnat pidetään laitteella | selain ei voi hakea niitä Eleringiltä itse (rajapinta ei salli selainhakuja muilta sivuilta), ja pakattuna ne vievät vain noin 460 tavua. Samalla ne toimivat varahintoina vuorokauden vaihtuessa |
 | Yksi skripti, ei kahta | kaikki laitteen skriptit jakavat saman 25 kilotavun muistin, joten jakaminen ei toisi lisää tilaa |
 | Ei sukupolvikohtaisia ominaisuuksia | sama skripti kaikille laitteille. Esimerkiksi tyypitetyt taulukot jätettiin pois |
 | 15 minuutin logiikkaa ei nopeutettu enempää | vain nykyisen jakson laskeminen olisi lisännyt riskiä valintakoodin ytimeen eikä olisi auttanut oletusarvoista 24 tunnin jaksoa |
-| Ohjauksia enintään kolme | Neljäs ohjaus olisi teknisesti mahdollinen, mutta se on jätetty tietoisesti pois, koska se veisi lähemmäs kahta rajaa:<br><br>- **muisti:** jokainen ohjaus lisää muistin lepokäyttöä ja muistihuippua noin 700 tavua<br>- **suoritusaika:** ohjaukset ajetaan peräkkäin, joten jakson vaihtuessa laite on varattuna pidempään<br><br>Asetusten tallennustila ei enää rajoita: yhteiset asetukset vievät kolmella ohjauksella pitkilläkin nimillä alle 100 tavua 253:sta. Kolme on myös alkuperäisen version enimmäismäärä.<br><br>Neljäs ohjaus olisi tietyin rajoituksin mahdollinen. Muistihuippu olisi silloin noin 20,8 kilotavua (Cloudflaren lisäotsakkeilla noin 22,8 kilotavua) skriptimuistin 25,2 kilotavusta ja sivun latauksen aikana enemmän, joten laitteessa ei voisi olla muita skriptejä, ja historian pituus kannattaisi pitää pienenä. |
-| Asetukset tallennetaan arvojen listana omiin avaimiinsa | Shelly sallii KVS-arvolle 253 tavua mutta laskee jokaisen lainausmerkin kahtena (mitattu laiteohjelmistolla 2.0.1). Asetusten nimillä JSON-tekstinä ohjauksen asetukset olisivat pahimmillaan 303, eli ne eivät mahdu. Listana ilman nimiä pahin tapaus on 126, joten tilaa jää myös tuleville asetuksille. Uudet avaimet (`porssisahko`...) pitävät version 3.x asetukset (`porssi`...) koskemattomina, joten paluu vanhaan versioon toimii ilman muunnosta, eikä vanha versio voi kaatua muotoon, jota se ei tunne. Hintana käsin muokkaus on hankalampaa. |
+| Ohjauksia enintään neljä (11.0.0, versiossa 10.0.0 kolme) | Muistia ja suoritusaikaa vie vain valittu ohjausten määrä:<br><br>- **muisti:** jokainen ohjaus lisää muistin lepokäyttöä ja muistihuippua noin 700 tavua<br>- **suoritusaika:** ohjaukset ajetaan peräkkäin, joten jakson vaihtuessa laite on varattuna pidempään<br><br>Asetusten tallennustila ei rajoita: yhteiset asetukset vievät kolmella ohjauksella pitkilläkin nimillä alle 100 tavua 253:sta.<br><br>Neljällä ohjauksella hintahaun muistihuippu on noin 21-22 kilotavua skriptimuistin 25,2 kilotavusta, joten laitteessa ei kannata ajaa muita skriptejä, ja historian pituus kannattaa pitää pienenä. |
+| Asetukset tallennetaan arvojen listana omiin avaimiinsa | Shelly sallii KVS-arvolle 253 tavua mutta laskee jokaisen lainausmerkin kahtena. Asetusten nimillä JSON-tekstinä ohjauksen asetukset olisivat pahimmillaan 303, eli ne eivät mahdu. Listana ilman nimiä pahin tapaus on 126, joten tilaa jää myös tuleville asetuksille. Omat avaimet (`priceshift`...) pitävät version 3.x asetukset (`porssi`...) koskemattomina, joten paluu versioon 3.x toimii ilman muunnosta, eikä vanha versio voi kaatua muotoon, jota se ei tunne. Version 10.0.0 avaimet (`porssisahko`...) siirretään päivityksessä uusiin avaimiin ja poistetaan. Hintana käsin muokkaus on hankalampaa. |
 
 ## Tunnetut rajoitukset
 
 - **Sähkökatko:** hintoja ei tallenneta pysyvästi. Katkon jälkeen hintaohjaus alkaa vasta, kun verkkoyhteys on palannut, kellonaika on saatu ja hinnat haettu. Siihen asti ohjaus on ensin hätätilaohjauksella (kellonaika ei tiedossa) ja sitten varmuustunneilla. Verkkoyhteyden toipuminen katkosta on siis toiminnan kannalta tärkeää.
 - **Suuri virhevastaus:** Shelly antaa skriptille aina koko vastauksen kerralla. Hyvin suuri virhesivu voi viedä muistin ennen kuin skripti pääsee käsittelemään sitä.
-- **Kellonsiirtopäivät:** yön tunteina ennen kellonsiirtoa laite ei vielä tiedä siirrosta, joten jaksojen rajat ja siirtomaksun päivä- ja yöraja voivat poiketa tunnilla. Kellonsiirron jälkeen rajat noudattavat kellonaikaa.
+- **Kellonsiirtopäivät:** versiossa 10.0.0 jaksojen rajat ja päivämaksun rajat poikkesivat tunnilla yön tunteina ennen kellonsiirtoa, koska `Date` käyttää nykyistä aikavyöhyke-eroa. Versiosta 11.0.0 alkaen skripti tunnistaa kellonsiirtopäivän tuntien määrästä ja laskee siirron hetken EU:n säännöllä (klo 01:00 UTC), joten rajat noudattavat kellonaikaa koko päivän.
 - **Historia:** rivit tallennetaan minuutin tarkkuudella, joten saman minuutin riveillä on sama kellonaika. Rivit näytetään tallennusjärjestyksessä, joten niiden keskinäinen järjestys on oikea.
 - **Sivutiedostojen koko:** laite pitää selaimelle lähetettävän tiedoston muistissa lähetyksen ajan, joten yksittäinen tiedosto ei saa kasvaa niin suureksi, että sivun lataus nostaisi muistihuippua. Raja ja sen perustelu ovat testissä `test/memory.test.js`. Tästä syystä englanninkieliset käännökset on jaettu kahteen tiedostoon, ja sivu hakee ne yksi kerrallaan.
 - **Lisäosan muuttamat asetukset voivat tallentua:** lisäosa, joka muuttaa asetuksia työmuistissa (esimerkiksi tuntimäärää lämpötilan mukaan), näkyy asetussivulla muutetuilla arvoilla, ja Tallenna kirjoittaa ne laitteen muistiin. Sama voi tapahtua kerran versiopäivityksen jälkeen, kun skripti täydentää puuttuvat asetukset. Ohjaukseen tällä ei ole vaikutusta, koska lisäosa asettaa arvot uudelleen joka latauksella; ero näkyy vasta, jos lisäosa poistetaan. Näin on toiminut alkuperäisestä versiosta asti.
@@ -207,8 +210,7 @@ Laitteen HTTP-pyynnöt ovat kaikissa sukupolvissa samanlaiset (laiteohjelmisto 2
 
 Nämä on testattu vain simulaattorissa:
 
-- kesäaikaan siirtymisen päivä hintojen kanssa (tulevalle päivälle ei ole hintoja). Talviaikaan siirtyminen on todennettu kaikilla kolmella laitteella oikeilla hinnoilla viikon yhtäjaksoisessa ajossa
 - lämpötila-antureita käyttävät lisäosat oikealla anturilla
 - kolmen tai neljän lähdön laitteet
 
-Alkuperäinen versio on tekijänsä mukaan käytössä useilla Gen 2 -laitteilla (Plus- ja Pro-sarjat), ja hän on mitannut sen muistin käytön Shelly Pro 3:lla. Tämän version päivitystesteissä alkuperäinen versio on ajettu myös Shelly Pro 2:lla (Gen 2) ja Shelly 1 Gen4:llä: käynnistys, asetukset ja hintahaku toimivat. Yllä olevat alkuperäisen muisti- ja suoritusaikaluvut on mitattu Gen 3 -laitteella.
+Alkuperäistä versiota käytetään tekijän mukaan useilla Gen 2 -laitteilla, kuten Plus- ja Pro-sarjoissa, ja sen muistin käyttö on mitattu Shelly Pro 3:lla. PriceShiftin päivitystesti asentaa alkuperäisen version ensin laitteelle, ja se käynnistyy, lukee asetukset ja hakee hinnat Gen 2-, Gen 3- ja Gen 4 -laitteilla. Yllä olevat alkuperäisen version muisti- ja suoritusaikaluvut on mitattu Gen 3 -laitteella.

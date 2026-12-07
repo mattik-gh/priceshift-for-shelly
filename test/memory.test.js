@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Muistin käytön arvio.
  *
  * Laitteen todellista muistia ei voi mitata Nodessa. Tämä testi laskee arvion
@@ -49,7 +54,7 @@ const DEVICE = {
 const SAFETY_MARGIN = 3000;
 
 const FIXTURE = fs.readFileSync(path.join(__dirname, 'fixtures', 'elering-fi-2026-10-03.csv'), 'latin1');
-const DIST = path.join(__dirname, '..', 'dist', 'shelly-porssisahko.js');
+const DIST = path.join(__dirname, '..', 'dist', 'priceshift.js');
 
 /** 25 tunnin vuorokausi: 100 riviä 96:n sijaan */
 const FIXTURE_25H = (() => {
@@ -73,11 +78,11 @@ function fetchPeak(csv, otherSlots) {
 
   const b64 = sim.httpLog[0].b64;
   const slots = sim.prices(0).length;
-  const chunkOut = Math.max(...sim.atobLog.map(c => c.out));
+  const chunkOut = Math.max(...sim.atobLog.filter(c => !c.pack).map(c => c.out));
 
   const peak = Math.round(DEVICE.base + otherSlots * DEVICE.slot + b64 * DEVICE.char + DEVICE.response + DEVICE.parse);
 
-  return { b64, slots, calls: sim.atobLog.length, chunkOut, peak };
+  return { b64, slots, calls: sim.atobLog.filter(c => !c.pack).length, chunkOut, peak };
 }
 
 /** Oikeat hinnat molemmille päiville, kolme ohjausta käytössä, pitkät nimet */
@@ -216,18 +221,37 @@ describe('muistin käytön arvio', () => {
     t.diagnostic(`skripti ${dist.length} B, staattisia ${statics.length} kpl, suurin ${largest} B base64`);
     t.diagnostic(`suurimman tiedoston palvelu: n. ${transient} B hetkellisesti (hintahaku n. ${fetchTransient} B)`);
 
-    assert.equal(statics.length, 11);
-    //Varaa pidetään 1000 B.
+    assert.equal(statics.length, 12);
+    //Varaa pidetään 990 B.
     //Historia: kun englanninkieliset käännökset olivat yhdessä tiedostossa (en.js, 4052-4168 B base64, arvio 9,8-10,1 kB),
     //varaa laskettiin mittausten perusteella kahdesti (1000 -> 500 -> 300). Mittauksissa (Gen 3 ja Gen 2)
     //tiedoston haku ei nostanut muistihuippua, mutta raja tuli silti vastaan, ja käännökset jaettiin
     //kahteen tiedostoon (en.js ja en-config.js) ja vara palautettiin 1000 B:hen.
-    //Jos raja ylittyy, jaa suurin tiedosto - älä laske varaa.
+    //Jos raja ylittyy, jaa suurin tiedosto - älä laske varaa enempää.
+    //5.11.2026 varaa laskettiin tietoisesti 1000 -> 990 B, jotta Ohjaus päällä -palkin vihje ohjausminuuteilla mahtui s.js:ään
+    //(huippu voi nousta enintään noin 10 B). Jos tiedostoja joudutaan joskus jakamaan, varan voi samalla palauttaa 1000 B:hen.
     //Huomaa myös, että kaksi suurta tiedostoa yhtä aikaa nostaa huippua (mitattu yhdellä käännöstiedostolla:
     //en.js + s.js 18,9 kt, kaksi en.js-hakua 20,4 kt) - siksi sivu hakee käännökset yksi tiedosto kerrallaan
     //ennen muita tiedostoja (index.html ja openTab() tiedostossa s.js).
-    assert.ok(transient <= fetchTransient - 1000, `suurimman staattisen tiedoston palvelu vie n. ${transient} B (raja ${fetchTransient - 1000} B)`);
-    //Laitteen raja skriptin koolle on 65 535 tavua (mitattu laitteella). Lisäosaversiot ovat noin 6 kt pääskriptiä suurempia.
-    assert.ok(dist.length <= 55000, `skriptin koko ${dist.length} B`);
+    assert.ok(transient <= fetchTransient - 990, `suurimman staattisen tiedoston palvelu vie n. ${transient} B (raja ${fetchTransient - 990} B)`);
+    //Laitteen raja skriptin koolle on 65 535 tavua (mitattu laitteella). Lisäosaversiot ovat enintään noin 5 kt pääskriptiä suurempia (v11: lisäosan koodiosa tiivistetään koonnissa).
+    //Hälyraja: sen ylittyessä pitää miettiä tilannetta ja jatkoa (lisäosaversiot ovat silloin lähellä laitteen rajaa).
+    //Raja nostettiin 55 000 -> 58 000 B (v11, Energy-Charts pääskriptissä n. 1,9 kt). Laitteen raja tarkistetaan alla.
+    //28.11.2026 58 000 -> 58 500 B (siirtotuotteen valmiit tariffit asetussivulla): lisäosaversioihin jää laitteen rajaan n. 0,9 kt.
+    //28.11.2026 58 500 -> 58 800 B (muiden päivien maksut dw ja nw): suurimmalla lisäosaversiolla jää laitteen rajaan n. 0,4 kt.
+    assert.ok(dist.length <= 58800, `skriptin koko ${dist.length} B (hälyraja 58 800 B)`);
+  });
+
+  //v11: jokainen koottu skripti (pääskripti, lisäosaversiot, asetusskripti ja proxyt) mahtuu laitteeseen
+  test('dist: jokainen koottu skripti on enintään 65 535 tavua (laitteen raja)', { skip: !fs.existsSync(DIST) && 'dist puuttuu (npm run build)' }, (t) => {
+    const dir = path.dirname(DIST);
+    //v11: myös alihakemistot (lisäosaversiot, työkalut ja proxyt)
+    const files = ['', 'addons/', 'tools/', 'proxy/'].flatMap(d => fs.readdirSync(path.join(dir, d)).filter(f => f.endsWith('.js')).map(f => d + f));
+    assert.ok(files.length >= 10, files.join(', '));
+    for (const f of files) {
+      const size = fs.statSync(path.join(dir, f)).size;
+      t.diagnostic(`${f}: ${size} B`);
+      assert.ok(size <= 65535, `${f}: ${size} B`);
+    }
   });
 });

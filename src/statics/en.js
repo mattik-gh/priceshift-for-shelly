@@ -1,13 +1,14 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0 
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  * 
  * v10: English translations of the user interface (common texts, status and history)
  * Texts that are used only in the settings are in en-config.js
@@ -57,7 +58,7 @@ TR = {
   "Energia": "Energy",
   "Siirto": "Transfer",
   "Ohjaus päällä": "Output on",
-  "**pakko-ohjaus": "**manual override",
+  "**pakko-ohjattu tunti": "**override hour",
   "Taustaväri vaihtuu jakson vaihtuessa.": "Background color changes when the period changes.",
   "PÄÄLLÄ": "ON",
   "POIS": "OFF",
@@ -73,9 +74,22 @@ TR = {
   "ohjaus #%s": "control #%s",
   "Hinnat päivitetty %s": "Prices updated at %s",
   "Hintoja haetaan...": "Getting prices...",
+  "Hintalähde ei kelpaa": "Invalid price source",
+  "oma proxy": "own proxy",
+  "Energy-Charts ilmoittaa rajapinnan poistuvan - päivitä skripti tai käytä toista hintalähdettä": "Energy-Charts tells that its interface will be discontinued - update the script or use another price source",
+  "Alue": "Area",
+  "Värimaailma": "Colors",
+  "Vihreä": "Green",
+  "Tumma": "Dark",
+  "Automaattinen": "Automatic",
+  "Vaalea": "Light",
+  "Hiekka": "Sand",
+  "Laitteen oletus": "Default of the device",
+  "tee laitteen oletukseksi": "make it the default of the device",
+  "Valinta tallentuu tähän selaimeen heti. Laitteen oletus näkyy selaimissa, joille ei ole valittu omaa värimaailmaa. Rastilla Tallenna tekee valinnasta myös laitteen oletuksen. Automaattinen on vaalea tai tumma selaimen tai järjestelmän tilan mukaan.": "The selection is saved in this browser at once. The default of the device is used in browsers that have no own selection. With the check, Save also makes the selection the default of the device. Automatic is light or dark by the mode of the browser or the system.",
   "Käynnistetty %s, <span>käynnissä %s päivää.</span>": "Started at %s, <span>uptime %s days.</span>",
   "Muistia käytössä %s kt, suurin käyttö %s kt <span>(käytettävissä %s kt).</span>": "Memory in use %s kB, peak %s kB <span>(available %s kB).</span>",
-  "Versio %s (%s), <span>perustuu versioon 3.4.0 (%s)</span>": "Version %s (%s), <span>based on version 3.4.0 (%s)</span>",
+  "PriceShift %s (%s), <span>perustuu shelly-porssisahko 3.4.0 (© %s)</span>": "PriceShift %s (%s), <span>based on shelly-porssisahko 3.4.0 (© %s)</span>",
   "Keskihinta": "Average",
   "Halvin": "Lowest",
   "Kallein": "Highest",
@@ -100,5 +114,21 @@ TR = {
   "(ensimmäinen %s)": "(first %s)",
   "Viimeisin katko: %s – %s": "Latest outage: %s – %s",
   "1 virhe": "1 error",
-  "%s virhettä": "%s errors"
+  "%s virhettä": "%s errors",
+  //v11: used only in the settings, but en-config.js is at the size limit (see test/memory.test.js)
+  "Virhe: väärä tai puuttuva avain": "Error: wrong or missing key",
+  //v11: link to the feedback section of the README at the end of the settings (the address by language in tab-config.html)
+  "Kerro mielipiteesi PriceShiftistä →": "Tell us what you think of PriceShift →",
+  //v11: transfer products and the times of the fees (tab-config-ext.js)
+  "Aikasiirto": "Time-of-day transfer",
+  "Kausisiirto": "Seasonal transfer",
+  "Muu (etäasetus)": "Other (remote setting)",
+  "ma,ti,ke,to,pe,la,su": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+  "muu aika": "other times",
+  "joka päivä": "every day",
+  "kesäaikana": "in summer time",
+  "talviaika": "winter time",
+  "Muut päivät": "Other days",
+  "päivä": "day",
+  "muu": "other"
 };

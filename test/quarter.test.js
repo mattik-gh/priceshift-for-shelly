@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Varttiohjaus: ohjaus 15 minuutin hinnoilla (asetus q = 1).
  *
  * Sama logiikka kuin tuntiohjauksessa, mutta laskentayksikkö on 15 minuutin jakso:

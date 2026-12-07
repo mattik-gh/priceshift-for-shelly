@@ -4,336 +4,175 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [10.0.0] - 1.11.2026
+Suomeksi: [CHANGELOG.fi.md](CHANGELOG.fi.md)
 
-**Muokattu versio** ([@mattik-gh](https://github.com/mattik-gh)), joka perustuu alkuperäiseen versioon 3.4.0.
-Alkuperäinen tekijä ei vastaa tämän version tuesta. Versionumerossa on tarkoituksella väli alkuperäiseen.
+This file has the versions of PriceShift (11.x) and of the earlier modified version shelly-porssisahko 10.0.0. The versions of the original project (3.4.0 and earlier) are in [CHANGELOG.fi.md](CHANGELOG.fi.md#340---04112025) (in Finnish).
 
-Tarkempi vertailu alkuperäiseen: [docs/vertailu-3.4.0.md](docs/vertailu-3.4.0.md). Testaus: [test/README.md](test/README.md).
+## [11.0.0] - 2026-12-07
 
-### Uudet ominaisuudet
-- **15 ja 30 minuutin hintaohjaus**: ohjaus voi käyttää pörssin 15 minuutin hintoja sellaisenaan tai niiden 30 tai 60 minuutin keskiarvoa. Tarkkuus valitaan ohjauskohtaisesti asetuksella "Hinnan tarkkuus". Oletus on 60 minuutin keskiarvo, joka toimii samoin kuin alkuperäisessä versiossa 3.4.0
-  - Logiikka ajetaan ja lähdön tila voi vaihtua valitun tarkkuuden mukaan 15, 30 tai 60 minuutin välein
-  - Tuntimäärän voi antaa desimaaleina: 30 min tarkkuudella 0.5 h välein, 15 min tarkkuudella 0.25 h välein
-- **Kausisiirto**: yleisissä asetuksissa valitaan siirtotuote. Aikasiirto (oletus) toimii kuten ennen: päivämaksu joka päivä klo 07-22. Kausisiirrossa päivämaksu on voimassa 1.11.-31.3. maanantaista lauantaihin klo 07-22, muulloin yömaksu. Käytössä olevat päivät ja kellonajat näkyvät asetussivulla maksujen kohdalla. Ne voi tarvittaessa muuttaa etäasetusten skriptillä (uudet yleiset asetukset `tt`, `ss`, `se`, `ds` ja `de`), ja kellonajat koskevat myös aikasiirtoa. Arkipyhiä ei huomioida
-- **Tilasivun hintakaavio**: pylväs jokaiselle hinnalle, siirtomaksun ja energian osuus erikseen, ja pylväiden alla palkki, joka näyttää suunnitellun ohjauksen
-  - Jaksot näkyvät ohuena viivana pylväiden ja ohjauspalkin välissä (peräkkäiset jaksot tummana ja vaaleana, vihjeessä jakson alku ja loppu)
-  - Selitteessä näkyy päivän suunniteltu kytkentäaika yhteensä, esimerkiksi `Ohjaus päällä (5h 15min)`
-  - Negatiivinen energian hinta näkyy kaaviossa nollana. Taulukossa hinta näkyy sellaisenaan
-- **Testiympäristö**: Shelly-simulaattori, automaattiset testit ja laitetesti (ks. [test/README.md](test/README.md)). Simulaattori ajaa skriptiä Node.js:ssä simuloiduilla Shellyn rajapinnoilla ilman laitetta, ja sen kanssa voi käyttää myös skriptin käyttöliittymää selaimessa. Automaattiset testit ajetaan sekä lähdekoodia että valmista koontiversiota vastaan
-- **Ohjausten määrä** on asetus (1-3). Vain valittu määrä luodaan muistiin, joten pienempi määrä säästää muistia (noin 700 tavua per ohjaus). Muutos tulee voimaan ilman uudelleenkäynnistystä. Uudessa asennuksessa oletus on yksi ohjaus. Kun päivitetään versiosta 3.x, kaikki kolme ohjausta pysyvät käytössä, ja määrän voi pienentää asetuksista. Myöhemmin lisätty ohjaus luodaan oletusasetuksilla
-- **Historian pituus** on asetus (0, 24, 48, 72 tai 96 riviä). Historiasivu näyttää päivämäärän ja kellonajan
-- **Kerran haetut päivän hinnat pysyvät käytössä**, vaikka samojen hintojen uusi haku epäonnistuisi
-  - Saman päivän hinnat säilyvät, vaikka uusi haku ei onnistu
-  - Vuorokauden vaihtuessa edellisenä päivänä haetut huomisen hinnat otetaan heti käyttöön. Ne tarkistetaan uudella haulla pian keskiyön jälkeen, ja jos haku epäonnistuu, ne pysyvät käytössä (aiemmin hinnat hylättiin keskiyöllä, ja epäonnistunut haku siirsi ohjauksen varmuustunneille)
-  - Päättyneen päivän hintoja ei käytetä uudelle päivälle (kuten ei ennenkään). Jos uuden päivän hintoja ei ole saatu lainkaan, ohjaus toimii varmuustunneilla
-- **Ohjauksen keskihinta** tilasivun tunnusluvuissa kertoo, mitä sähkö maksaa keskimäärin niinä jaksoina, joina ohjaus on päivän suunnitelmassa päällä. Se näkyy päivän keskihinnan, halvimman ja kalleimman hinnan rinnalla
-- Tilasivulla näytetään yksi päivä kerrallaan (tänään / huomenna) ja ohjaustaulukko on kahdessa palstassa
-- **Hintahaun virhelaskuri** historiasivulla: virheiden määrä ja ensimmäisen virheen aika käynnistyksen jälkeen, sekä viimeisimmän katkon alku, loppu ja virheiden määrä
-- Varoitus tilasivulla ja asetussivulla, jos ohjaukselle ei ole määritetty lähtöä tai lähtöä ei ole laitteessa
-- **Asetussivun ohjeet**: rivin nimi on alleviivattu pisteviivalla, ja ohje aukeaa viemällä hiiri nimen päälle tai napauttamalla sitä. Kosketusnäytöllä ohje sulkeutuu napauttamalla nimeä uudelleen tai mitä tahansa muuta kohtaa
-- **Syöttömaskit numerokentissä**: kenttään voi kirjoittaa vain siihen sopivia merkkejä. Hinnoissa ja siirtomaksuissa enintään 3 numeroa ja 2 desimaalia, ALV:ssä ja tuntimäärissä enintään 2 numeroa ja 2 desimaalia. Ohjauksen nimen enimmäispituus on 30 merkkiä
-- Asetussivu tarkistaa ennen tallennusta, että asetukset mahtuvat laitteen muistiin (Shellyn raja on 253 tavua per arvo). Jos eivät mahdu, mitään ei tallenneta ja syy kerrotaan
-- **Tallennuksen ilmoitus sivulla ilmoitusikkunan sijaan**: Tallenna-painikkeen alla näkyy hetken "Tallennettu", eikä sitä tarvitse kuitata. Virhe näkyy samassa paikassa punaisella ja pysyy näkyvissä, kunnes tallennetaan uudelleen. Sama koskee pakko-ohjauksen virhettä
-- **Valintaruutujen arvo näkyy tekstinä** ruudun vieressä: Kyllä / Ei tai Päällä / Pois (aiemmin "ON/OFF" tai ei tekstiä). Tekstiä napauttamalla ruutu vaihtuu, mikä helpottaa käyttöä puhelimella
-- **Puhelimen asettelu**: varmuustunnit kuusi rivillä, pakko-ohjauksen rivit katkeavat hallitusti, kielivalinta on suurempi ja ohje sulkeutuu napauttamalla
-- **Asetussivulla näkyvät vain valitun ohjaustavan asetukset** (käsiohjaus, hintaraja tai jakson halvimmat tunnit). Muiden ohjaustapojen arvot säilyvät tallessa
-- **Pakko-ohjaus asetussivulla** näkyvänä osiona kahden kysymysikkunan sijaan: lähdön tila juuri nyt, kesto ja painikkeet Päällä ja Pois. Voimassa olevasta pakko-ohjauksesta näkyy tila ja päättymisaika, ja sen voi perua painikkeella. Sen aikana voi antaa vain saman suunnan uudelleen (jatko); suunnan vaihto vaatii perumisen. Kesto lasketaan laitteen kellosta (ennen: selaimen kellosta). Lähtö seuraa pakko-ohjausta parissa sekunnissa (ennen: enintään 10 sekunnin kuluttua), ja pyyntö yritetään uudelleen, jos laite on sillä hetkellä varattu
-  - Painalluksen jälkeen näkyy odotusmerkki, kunnes laite on ottanut pakko-ohjauksen käyttöön, ja sivu hakee tilan sinä aikana sekunnin välein
-- **Pakko-ohjaus HTTP-pyynnöllä minuutteina**: uusi parametri `mi` (kesto minuutteina tästä hetkestä, `0` peruu). Aiempi `ts` (päättymisaika) toimii ennallaan
-- **Asetusten muuttaminen HTTP-pyynnöllä**: uusi pyyntö `r=w` muuttaa ohjauksen tallennettuja asetuksia nimetyillä parametreilla ja ottaa muutetut asetukset käyttöön: käytössä (`en`), lähdöt (`o`), pakko-ohjatut tunnit (`f`), tuntimäärät (`m2.c`, `m2.c2`), hintarajat (`m1.l`, `m2.l`, `m2.m`) ja käsiohjauksen tila (`m0.c`). Ohjaustapaa pyyntö ei vaihda
-- **HTTP-rajapinta** on kuvattu README:ssä
-- **Tilasivun alatunniste**: käynnistysaika ja käyntiaika laitteen kellosta, skriptin muistin käyttö (levossa, suurin käyttö käynnistyksen jälkeen ja käytettävissä oleva muisti) sekä versio
-- **Peräkkäiset tunnit jaksoittain**: kahden oman jakson kanssa "Peräkkäiset" valitaan kummallekin jaksolle erikseen (uusi asetus `m2.s2`). Vanhoissa asetuksissa jakso 2 saa saman arvon kuin jakso 1, joten toiminta ei muutu päivityksessä
-- **Kaksikielinen käyttöliittymä** (suomi / englanti) samasta koodista. Kieli valitaan selaimen kielen mukaan ja sen voi vaihtaa sivun yläreunan FI | EN -valinnalla (valinta tallentuu selaimeen). Englanninkieliset tekstit ovat tiedostoissa `src/statics/en.js` ja `src/statics/en-config.js` (asetussivun tekstit), ja laite lähettää ne vain englanninkieliseen käyttöliittymään
+**PriceShift**: new name, before the modified version of shelly-porssisahko ([@mattik-gh](https://github.com/mattik-gh)). Based on version 3.4.0 of shelly-porssisahko by Jussi Isotalo. The version continues the numbering of the modified version 10.0.0.
 
-### Muuttunut toiminta
-- **Asetusten tallennusmuoto ja muistipaikat**: asetukset tallennetaan KVS-muistiin arvojen listana ilman asetusten nimiä, avaimiin `porssisahko` ja `porssisahko-1`...`porssisahko-3` (aiemmin JSON-teksti avaimissa `porssi`...). Pisimmätkin asetukset ovat nyt noin puolet Shellyn pituusrajasta. Version 3.x asetukset luetaan kerran päivityksen yhteydessä, ja niiden mukaisesti tehdään version 10 asetukset. Sen jälkeen version 3.x asetuksia ei enää käytetä eikä niihin kirjoiteta
-- **Asetusten tallennus ei enää hae hintoja uudelleen.** Poikkeus: maan vaihtaminen
-- **Laitteen käynnistyksen jälkeen** lähtöjä ei ohjata ennen kuin kellonaika on saatu tai kolme minuuttia on kulunut (aiemmin hätätilaohjaus kytki lähdön heti ja hintaohjaus kytki sen takaisin muutamaa sekuntia myöhemmin, eli jokainen sähkökatko aiheutti turhan kaksoiskytkennän). Sinä aikana lähtö on Shellyn oman käynnistysasetuksen mukaisessa tilassa. Samoin varmuustunnit otetaan käyttöön vasta, kun hintojen haku on epäonnistunut kolmesti peräkkäin (noin 15 sekuntia), eikä heti ensimmäisestä epäonnistumisesta. Käsiohjaus toimii heti kuten ennen
-- **Epäonnistuneen hintahaun uusintayritykset harvenevat**: kolme yritystä noin 5 sekunnin välein, sitten yksi yritys 2 minuutin välein kolmesti ja sen jälkeen 10 minuutin välein, kunnes haku onnistuu (aiemmin kolme yritystä 2 minuutin välein jatkuvasti). Nopeat ensimmäiset yritykset auttavat hetkellisessä häiriössä, ja pidemmässä katkossa harvempi tahti noudattaa hyvää tapaa olla toistamatta pyyntöjä palveluun tiheästi. Maan vaihto hakee hinnat heti, ja vuorokauden vaihtuessa haku tehdään normaalin aikataulun mukaan (ks. seuraava kohta)
-- **Hintahaut kello 15 ja vuorokauden vaihtuessa** tehdään laitekohtaisella viiveellä 3-5 min tasatunnin jälkeen. Viive lasketaan laitteen MAC-osoitteesta, joten saman käyttöpaikan laitteet eivät hae samalla hetkellä eikä tasatunnin hakuihin (esim. versio 3.x:n ensimmäiset 10 s) osuta. Eleringin rajapinnassa on toisinaan noin 1-2 minuuttia ongelmia tavoitettavuudessa heti keskiyön jälkeen, ja viive ohittaa sen. Keskiyöllä seuraavan päivän hinnat ovat jo käytössä, joten viive ei vaikuta ohjaukseen. Käynnistyessä ja asetusten muuttuessa hinnat haetaan heti
-- **Jos yhden ohjauksen ajo epäonnistuu, muut ohjaukset ajetaan silti.** Ohjaukset ajetaan muuten aina järjestyksessä #1, #2, #3, kuten ennenkin
-- **Lähtöä, jota laitteessa ei ole, ei yritetä ohjata** 10 sekunnin välein uudelleen, vaan siitä näytetään varoitus
-- **Tilasivulla laitteen nimenä** näytetään "Shelly", jos laitteelle ei ole annettu nimeä (aiemmin kursivoituna "Ei asetettu")
-- **Tyhjä lähtölista tarkoittaa "ei lähtöjä"**: logiikka ajetaan, mutta lähtöihin ei kosketa. Asetussivu tallentaa tyhjän kentän lähtönä 0
-- **Tilasivun** kuluvan rivin korostus käyttää laitteen kelloa selaimen kellon sijaan
-- **Peräkkäisten tuntien valinta** voi poiketa aiemmasta vain, jos kahden jakson hintasumma on täsmälleen sama
-- **Hintahaun virheestä kirjoitetaan lokiin vain vastauskoodi ja vastauksen pituus.** Lokirivin linkki alkuperäisen projektin issueen on korvattu viittauksella READMEen (`see README`)
-- **Historiarivi**, joka kirjataan ennen kuin laite on saanut kellonajan, näkyy ajalla `00.00.0000 00:00`
-- **Historian kellonaika on minuutin tarkkuudella**. Rivit näytetään tapahtumajärjestyksessä, uusin ylimpänä
-- **Käynnistyksen lokirivi** näyttää kaapeliverkon osoitteen, jos laite on kytketty kaapelilla. Käyttämättömän yhteyden osoitetta `0.0.0.0` ei näytetä
-- **Sivu on leveämpi**, ja tilasivun otsikko "Keskiarvo" on nyt "Keskihinta"
+### Added
+- **Four controls** (before: at most three): for example each relay of a Shelly Pro 4PM with its own rules. Only the selected number uses memory, about 0.7 kB per control.
+- **Virtual switch as an output**: a virtual on/off switch of the Shelly can be set as an output. The switch does not control anything physical, but its state can be used for example in Home Assistant automations or in the Shelly's own Actions. See [Manual: Shelly outputs](docs/manual.md#control-settings).
+- **Colors**: the colors of the user interface: Green (as before), Sand, Light, Dark or Automatic (light or dark by the mode of the browser or the system). The colors can be selected per browser or as the default of the device. In a new installation the default is Sand, in an updated device Green as before, so the look does not change without a choice of the user. See [Manual: Colors](docs/manual.md#common-settings).
+- **Days of the week of the day fee**: the choice of the transfer product has eight ready tariffs, some of which have the other-time fee at the weekend and one the hours of the day fee in winter time. Days, hours and the season that differ from these can be set with the new transfer fee script `priceshift-kvs-transfer-fees.js`. Earlier settings are kept. See [Manual: Transfer fees](docs/manual.md#common-settings).
+- **Fees of the other days**: for the days on which the day fee does not apply, own day and other-time fees can be set with the transfer fee script. They apply at the same hours and in the same season as the day and other-time fee. Without them, nothing changes. See [Manual: Transfer fees with the script](docs/manual.md#transfer-fees-with-the-script).
+- **Installation from the Shelly library**: the scripts can be imported with the Library function of the Shelly WebUI from the own list of PriceShift, `shelly-library.json`: the main script, the add-on versions, the settings script, the transfer fee script and the Nord Pool and Energy-Charts proxies. See [README: Installation](README.md#installation).
+- **Checksums**: the SHA-256 hash of every published file is in `dist/SHA256SUMS.txt`, with which a downloaded file can be checked to be unchanged. See [README: Installation](README.md#installation).
+- **Skipping a run from your own script**: the function `USER_OVERRIDE` can call `callback(-1)` to skip the run: the output is not touched and no history row is added, and the logic is run next time at the normal pace. This way your own script can, for example, leave the output to another control or to the user. See [Manual: Hook functions](docs/manual.md#hook-functions).
+- **Schedule add-on** `priceshift-schedule.js`: times when the control set in the settings is overridden, for example the output off on Sundays or on during weekday nights. Rules by the days of the week and the hours, for one or more controls. See [docs/addons.md](docs/addons.md#ready-add-on-priceshift-schedulejs).
+- **New status fields** `s.pe`, `s.ed`, `s.ps`, `s.pd` and `s.tr` for external programs: price source not valid, Energy-Charts interface going away, source told by your own proxy, difference of the clocks of the proxy and the device, and the result of the check of the proxy address. See [Manual: Reading the status](docs/manual.md#reading-the-status-rs).
+- **Lighter status request**: `r=s&p=0` leaves out the prices of the whole day (`p` is `["", ""]`), so an external automation can read the status with a smaller load if it does not need the prices of the whole day. The structure of the answer stays the same, and the summary of the prices is in the field `s.p`. Without the parameter `p=0` the answer is the same as before.
+- **Information for feedback**: `?info` gives as text the version, the device model and firmware, the price source, the number of controls, the memory readings, the uptimes, the time zone and whether the clock is set. The text can be copied as such to feedback or a bug report. It has no addresses, names or identifiers of the device. See [Manual: Other requests](docs/manual.md#other-requests).
+- **Energy-Charts as a price source**: the prices of the European price areas, also of Finland and the Baltic countries, are fetched by the script directly from the open interface of Energy-Charts, without registration. The prices are checked before taking them into use. Because of the request limit, the requests are spread by device, and with several devices your own price proxy or another Shelly as the price source is recommended. See [Manual: Energy-Charts](docs/manual.md#energy-charts).
+- **Own price source (proxy)**: the price source can be Own proxy, in which case the prices are fetched from your own price proxy or from the PriceShift script of another Shelly. The address of the proxy is given with its key. The settings page checks the address when leaving the field, and warns if the clocks of the proxy and the device differ by more than 10 minutes. The address and the key are saved to the new KVS key `priceshift-ext`. See [proxy/README.md](proxy/README.md).
+- **Another Shelly as the price source**: PriceShift gives the prices in its memory to another device like a price proxy, so only one device fetches the prices from the source. Meant for price sources with a request limit, such as Energy-Charts. See [Manual: Another Shelly as the price source](docs/manual.md#another-shelly-as-the-price-source).
+- **Price proxies**: new scripts that fetch the prices of a price area and offer them already parsed to the main script. Instructions: [proxy/README.md](proxy/README.md).
+  - **Three proxies**, all of which run on Node.js or as a Home Assistant add-on. Of these, Nord Pool and Energy-Charts also run on a Shelly of their own, for example on a Shelly The Pill or a spare Shelly relay.
+    - `proxy-nordpool.js` fetches the prices from Nord Pool: Finland, the Baltic countries, the Nordic countries and a few other European countries.
+    - `proxy-energycharts.js` fetches the prices from Energy-Charts, about 40 European price areas. It is the lightest price fetch on a Shelly.
+    - `proxy-entso.js` fetches the prices from the official interface of ENTSO-E, about 40 European price areas.
+  - **Home Assistant add-on:** the price proxy can also be run in Home Assistant as a ready app (add-on, own repository [priceshift-proxy-for-ha](https://github.com/mattik-gh/priceshift-proxy-for-ha)). The settings are made in the user interface of Home Assistant. The price source can be Nord Pool, ENTSO-E or Energy-Charts. Needs Home Assistant OS or Supervised.
+  - **Operation:** the proxy fetches the prices of today and tomorrow from the source and gives them from its own cache directly in the form the main script uses. The main script does not need to process the prices itself, so the price fetch is light and saves memory.
+  - **No prices yet:** the proxy answers 503 and tells with the header Retry-After when the prices are available. The main script waits for it without an error and writes one line to the log. Before, 503 was an error for the main script, repeated until the prices came.
+  - **Check of tomorrow's prices:** by default the proxy checks tomorrow's prices from the source once more before midnight, so that a late correction is taken into use before the day changes.
+  - **Prices for other use (Node.js):** in the JSON format of Elering (default) or in the CSV format (`f=csv`), at most two days at a time.
 
-### Korjatut viat: pörssiohjaus
-- **Virheellinen asetus KVS-muistissa** (rikkinäinen JSON tai väärän tyyppinen arvo) pysäytti skriptin tai jätti sen pysyvästi jumiin
-- **Jakson pituus 0** aiheutti päättymättömän silmukan laitteessa ja tilasivulla
-- **Asetusten latauspyyntö** ilman kelvollista ohjauksen numeroa pysäytti skriptin. Pyyntö ilman numeroa lataa nyt kaikkien ohjausten ja yleiset asetukset
-- **Tyhjä lähtölista** jätti skriptin pysyvästi jumiin
-- **Asetusten latauspyyntö hukkui**, jos skriptin suoritus oli sillä hetkellä aktiivinen
-- **Puutteellisia asetuksia ei täydennetty**, kun asetukset ladattiin uudelleen ajon aikana
-- **Virheellinen lähdön numero** ohjauksessa #1 esti ohjaukset #2 ja #3
-- **Uudessa asennuksessa** ohjaukset jakoivat saman asetusolion, joten yhden muutos näkyi muissa
-- **Kellonsiirtopäivät**:
-  - Hintoihin tuli mukaan viereisen päivän tunteja
-  - Talviaikaan siirryttäessä logiikkaa ei ajettu toistuvalla tunnilla
-  - Kesäaikaan siirryttäessä jaksojen rajat olivat loppupäivän tunnin myöhässä (esim. oma jakso 07-20 toimi 08-21)
-  - Talviaikaan siirryttäessä päivän viimeinen tunti puuttui hinnoista ennen kellonsiirtoa ja ensimmäinen sen jälkeen. Nyt kellonsiirtopäivän hinnat haetaan kokonaisina (pyyntö on tunnin pidempi kummastakin päästä), ja kello 00 alkava tai kello 24 päättyvä jakso kattaa myös 25 tunnin päivän ensimmäisen ja viimeisen tunnin
-  - Kellonsiirto haki päivän hinnat uudelleen kaikilla laitteilla samalla sekunnilla. Nyt hintoja ei haeta uudelleen, kun ne ovat muistissa: hinnat on tallennettu aikaleimoittain, joten ne pysyvät oikeina kellonsiirron yli. Muu aikavyöhykkeen muutos hakee hinnat uudelleen kuten ennen
-- **Kellon siirtyessä taaksepäin** virheiden jälkeinen tauko hintahaussa ei päättynyt
-- **Hintakatkon aikana** logiikka ajettiin ja lähdöt kirjoitettiin turhaan jokaisen epäonnistuneen haun jälkeen, myös kun tämän päivän hintoja ei ollut lainkaan ja ohjaus oli varmuustunneilla. Nyt logiikka ajetaan katkon aikana vain varmuustuntien alkaessa ja tasatunneilla
-- **Virheellinen vastaus hintahaussa** (esim. virhesivu) saattoi kaataa skriptin muistin loppumiseen
+### Changed
+- **New name PriceShift**: the scripts are `priceshift.js`, `priceshift-kvs-config.js` and the add-on versions `priceshift-<name>.js` (before `shelly-porssisahko...`), and the log lines start with `priceshift:`. The title of the user interface is PriceShift. The published files are in folders: the main script in `dist/`, the add-on versions in `dist/addons/`, the settings script and the transfer fee script in `dist/tools/` and the price proxies in `dist/proxy/`. The names of the temperature add-ons have `temperature` instead of the earlier `temp`: `priceshift-addon-temperature.js`, `priceshift-addon-temperature-hours.js` and `priceshift-ht-sensor-temperature.js`.
+- **Keys of the settings**: `priceshift` and `priceshift-1`...`priceshift-4` (before `porssisahko`...) and the new `priceshift-ext` for the address and the key of your own price proxy. The settings of version 10.0.0 are moved in the update: a valid old key is deleted at once and the settings are saved to the new key, so the move works also when the KVS memory is full. An invalid old value is left as it is, and that control starts with the default settings. The settings of version 3.x (`porssi`...) are only read, as before, and never deleted.
+- The setting **Country** has been replaced by the combination of the settings **Price source** and **Area**. The area is kept when the source is changed, if the new source has it. When updating, the earlier selection stays as it was.
+- **If the price source answers** a failed request with the header **Retry-After**, the next price request is made at the earliest after that time, and the time of the next request is written to the log. Applies to all price sources. Otherwise the waits after a failed request are as before.
+- **After the start, the script waits for the prices** without touching the outputs for at most three minutes, if the prices come with a delay. Without this the backup hours would have been used at once, and the output could have switched for a moment. After failed requests the backup hours are used as before.
+- **The hints of the price chart on the status page** (bar, period line and the output strip) are shown as soon as the mouse is over the spot, and on a touch screen with a tap. At the edges, the hint opens towards the inside of the chart. The chart is drawn again only when it changes, so an open hint does not flicker when the status page updates.
+- **The price area is shown at the right end of the tab bar** on all tabs, e.g. "Area FI" or "Area SE3". On the status page, the price source is shown after the time when the prices were updated, e.g. "(Elering FI)" or "(Nord Pool SE3)".
+- **The price source is checked before the request**: from Elering only the countries fi, ee, lv and lt are fetched, from Energy-Charts only with a valid area code and from your own proxy only with a valid address. With an invalid value no prices are fetched at all and the status page shows "Invalid price source". Earlier an invalid value of the setting was used as such in the price request, and the request was retried again and again.
+- **The user interface opens faster**: the browser keeps the files of the user interface in its cache, so only the main page and the status are fetched from the device, and the device is loaded less. After an update, the browser surely takes the new files into use, where before it could use an old file from its cache.
+- The copyright notice of the original author (© Jussi Isotalo) has been moved from the top right corner of the page to the footer of the status page. The top corner now has only the language choice FI | EN.
+- The prices are fetched with the call `HTTP.Request` instead of `HTTP.Get`, and the request has the Accept header with the value `*/*`.
+- **The memory usage has been made more efficient**: the price request, keeping the prices and the history, and the add-ons use less memory. The memory peak of the temperature and weather forecast add-ons is about 0.5 kB smaller, and all add-ons fit in memory also with four controls.
+- **The build also shortens the names of the functions and variables at the top level of the script**, so the script is about 1.6 kB smaller and uses about 0.4 kB less memory both at rest and during the price request. The names used by the add-ons, `_`, `CNST`, `loopRunning` and `calcPrices`, are unchanged.
+- **Settings script** `priceshift-kvs-config.js` has been made clearer: it is in English, and the control settings are given for one control at a time, whose number is in the variable `CONTROL` (before, the template had a block for every control). The transfer fee settings are in their own script `priceshift-kvs-transfer-fees.js`. The variable of the number of the main script is now `MAIN_SCRIPT_NUMBER` (before `MAIN_SRIPT_NUMBER`). See [Manual: Changing the settings with a script](docs/manual.md#changing-the-settings-with-a-script-remotely).
+- **Temperature hours add-ons** `priceshift-addon-temperature-hours.js` and `priceshift-ht-sensor-temperature.js`: the limits have a hysteresis as in the add-on `priceshift-addon-temperature.js`, so the number of hours does not change from period to period when the temperature is near a limit. The status page shows when a limit is in effect because of the hysteresis.
+- **Weather forecast add-on** `priceshift-open-meteo-api.js`: a slowly responding weather service no longer delays running the controls. If no forecast is received at all, the latest forecast is used for at most two days and after that the hours of the settings page. All settings, including the temperature limits and the maximum age of the forecast, are now at the start of the script. See [README: Add-ons and user scripts](README.md#add-ons-and-user-scripts).
+- **Status line of the temperature add-ons**: the control minutes are shown only when the price resolution is the hourly average, because they are not used with the other resolutions.
+- **The code of the add-on versions is compacted**: in the published files (`dist/addons/`) the description and the settings at the start are readable as before, but the code part of the add-on is compacted. The files of the add-on versions are 1.4-2 kB smaller. Everything to be changed is in the settings; the readable source code is in the folder `src/after-build/`.
 
-### Korjatut viat: käyttöliittymä
-- **Asetussivu** saattoi tallennuksen jälkeen näyttää hetken kuluttua vanhat arvot, vaikka tallennus oli onnistunut, koska laite palauttaa vanhat asetukset vielä muutaman sekunnin ajan. Uusi tallennus olisi silloin kirjoittanut vanhat arvot takaisin. Nyt kentät täytetään laitteelta vasta, kun laitteella on tallennetut asetukset. Jos laitteen asetukset poikkeavat tallennetuista vielä 15 sekunnin kuluttua, kentät päivitetään laitteen arvoihin
-- **Asetusten tallennus** epäonnistui, kun asetukset olivat pitkät (virhe `length should be less than 255`). Alkuperäisessä versiossa raja ylittyi vain äärimmäisillä asetuksilla, esimerkiksi kun kaikki varmuustunnit oli valittu, kaikki tunnit pakko-ohjattu päälle ja lähtöjä oli neljä. Tämä ei ole todellinen käyttötilanne, mutta teknisesti tallennusraja tuli jo silloin vastaan. Shelly sallii arvolle 253 tavua ja laskee pituuden siitä muodosta, jossa teksti tallennetaan: UTF-8-koodattuna JSON-merkkijonona. Tavallinen merkki vie yhden tavun, esimerkiksi ä kaksi, ja lainausmerkki ja kenoviiva kaksi, koska ne tallennetaan escape-merkillä suojattuina (`\"` ja `\\`). Kyse on yleisestä tallennustavasta, ei tämän skriptin erikoistapauksesta. Kun asetukset tallennettiin nimineen JSON-tekstinä, ohjauksen asetuksissa oli 54 lainausmerkkiä, joten todellista tallennustilaa jäi alle 200 merkkiä. Uusi tallennusmuoto vie selvästi vähemmän tilaa, joten myös version 10 uudet asetukset mahtuvat tähän rajaan (ks. Muuttunut toiminta)
-- **Sivu ei auennut iPhonen Brave-selaimella** (virhe `"" is not a constructor`). Sivun koodissa oli muuttuja nimeltä `URL`, joka peitti selaimen saman nimisen toiminnon myös selaimen sivulle lisäämältä koodilta. Vika oli jo alkuperäisessä versiossa, ja se näkyi iPhonessa, kun Braven seuranta- ja mainosesto oli päällä (oletus). Tietokoneen Bravessa vikaa ei ollut
+### Fixed
+- **Clock change nights**: in the night hours before the change to summer or winter time, the borders of the day fee and the borders of the periods were one hour off, because the script knew only the current UTC offset. For example, before the change to winter time 06 got the day fee, and the custom period 00-06 ended at 05. So the output could be on one period too long or too short. Now the script recognizes the day by the number of hours (23 or 25) and calculates the moment of the change by the rule of the EU (01:00 UTC). Normal days are not affected.
+- In a device with no outputs at all (for example Shelly The Pill without configured peripherals), switching the output was tried every 10 seconds endlessly, and no control was completed. Now the situation is handled like a missing output: the settings page shows a warning, and the controls are run normally.
+- Temperature add-ons: if the control minutes were missing from very old settings, an empty value was written to the setting. Now 60 minutes is used (default of the main script); the control is the same.
+- `priceshift-ht-sensor-temperature.js`: a temperature that is not a number was saved as NaN and shown on the status page. Now the request is answered with 400 and the earlier temperature is kept. An error in handling the request left the response unsent, so the sender waited until its timeout; now 500 is answered.
 
-### Korjatut viat: lisäosat
-- `shelly-porssisahko-1-instance-no-history.js`: historia kasvoi rajatta, vaikka sen piti olla pois käytöstä
-- `shelly-porssisahko-ht-sensor-temp.js`: lämpötilan enimmäisikää verrattiin väärässä yksikössä, jolloin vanhentunutta lukemaa käytettiin. Raja on nyt 12 tuntia, kuten asetuksen nimi sanoo
-- `shelly-porssisahko-addon-temp.js`: lämpötila otettiin huomioon vain, kun ohjaus muutenkin tarkistettiin, eli tuntitarkkuudella kerran tunnissa (alkuperäisen projektin issue #39). Nyt lämpötilan muutokseen reagoidaan noin 10 sekunnissa. Rajoille on hystereesi (oletus 0,5 °C), jotta lähtö ei kytkeydy edestakaisin rajan kohdalla, ja lämpötilan takia tehtävien tarkistusten väli on vähintään 5 minuuttia. Rajat, hystereesi, vähimmäisväli ja nopean reagoinnin valinta ovat muuttujina lisäosan alussa
-- `shelly-porssisahko-addon-temp.js` ja `shelly-porssisahko-addon-temp-hours.js`: lämpötila-anturin numero on muuttujana `TEMP_SENSOR` lisäosan alussa (oletus 100 kuten ennen). Aiemmin luettiin aina anturia 100, joten useamman anturin Add-onissa ei voinut valita käytettävää anturia
-- `shelly-porssisahko-open-meteo-api.js`: jos sääennustetta ei saatu, lähtöä ei ohjattu lainkaan. Nyt ohjataan asetetuilla tunneilla ja ennuste haetaan uudelleen seuraavalla logiikan ajolla
+### Notes on updating
+- **Going back to version 10.0.0:** the old keys have been deleted in the update, so version 10.0.0 starts with the default settings.
+- **Your own add-on** can use by name only `_`, `CNST`, `loopRunning` and `calcPrices` from the main script (see [Manual: Hook functions](docs/manual.md#hook-functions)). The names of the other internal functions and variables are shortened in the build.
+- **An own program or script that writes settings directly to the KVS memory** must use the new keys `priceshift`... (the format is the same as in version 10.0.0).
+
+## [10.0.0] - 2026-11-01
+
+**Modified version** ([@mattik-gh](https://github.com/mattik-gh)), based on the original version 3.4.0.
+The original author is not responsible for the support of this version. The version number has a gap to the original on purpose.
+
+More detailed comparison with the original: [docs/vertailu-3.4.0.md](docs/vertailu-3.4.0.md) (in Finnish). Testing: [test/README.md](test/README.md).
+
+### Added
+- **15 and 30-minute price control**: a control can use the 15-minute spot prices as such or their 30 or 60-minute average. The resolution is chosen per control with the setting "Price resolution". The default is the 60-minute average, which works like the original version 3.4.0
+  - The logic is run and the state of the output can change by the selected resolution every 15, 30 or 60 minutes
+  - The hour count can be given with decimals: with the 30-minute resolution in steps of 0.5 h, with the 15-minute resolution in steps of 0.25 h
+- **Seasonal transfer**: the transfer product is selected in the common settings. Time-of-day transfer (default) works as before: day fee every day 07-22. With the seasonal transfer, the day fee is in effect 1 Nov - 31 Mar from Monday to Saturday 07-22, otherwise the night fee. The days and times in use are shown on the settings page next to the fees. They can be changed when needed with the remote settings script (new common settings `tt`, `ss`, `se`, `ds` and `de`), and the times apply also to the time-of-day transfer. Public holidays are not taken into account
+- **Price chart on the status page**: a bar for each price, the shares of the transfer fee and the energy separately, and below the bars a strip that shows the planned output
+  - The periods are shown as a thin line between the bars and the output strip (successive periods dark and light, the start and end of the period in the hint)
+  - The legend shows the planned total on time of the day, for example `Output on (5h 15min)`
+  - A negative energy price is shown as zero in the chart. The table shows the price as such
+- **Test environment**: Shelly simulator, automatic tests and a device test (see [test/README.md](test/README.md)). The simulator runs the script in Node.js with simulated Shelly interfaces without a device, and the user interface of the script can also be used with it in a browser. The automatic tests are run against both the source code and the built version
+- **Number of controls** is a setting (1-3). Only the selected number is created in memory, so a smaller number saves memory (about 700 bytes per control). The change takes effect without a restart. In a new installation the default is one control. When updating from version 3.x, all three controls stay in use, and the number can be reduced in the settings. A control added later is created with the default settings
+- **History length** is a setting (0, 24, 48, 72 or 96 rows). The history page shows the date and the time
+- **Prices of the day, once fetched, stay in use**, even if a new request for the same prices fails
+  - The prices of the same day are kept, even if a new request does not succeed
+  - When the day changes, the prices of tomorrow fetched on the previous day are taken into use at once. They are checked with a new request soon after midnight, and if the request fails, they stay in use (earlier the prices were dropped at midnight, and a failed request moved the control to the backup hours)
+  - The prices of a past day are not used for a new day (as before). If no prices of the new day have been received at all, the control follows the backup hours
+- **Average when on** in the key figures of the status page tells what the electricity costs on average during the periods when the output is on in the plan of the day. It is shown beside the average, lowest and highest price of the day
+- The status page shows one day at a time (today / tomorrow) and the control table is in two columns
+- **Price request error counter** on the history page: the number of errors and the time of the first error since the start, and the start, the end and the number of errors of the latest outage
+- Warning on the status page and the settings page if the control has no output defined or the output is not in the device
+- **Hints on the settings page**: the name of the row is underlined with a dotted line, and the hint opens by moving the mouse over the name or by tapping it. On a touch screen, the hint closes by tapping the name again or any other spot
+- **Input masks in number fields**: only characters that fit the field can be typed. In prices and transfer fees at most 3 digits and 2 decimals, in VAT and hour counts at most 2 digits and 2 decimals. The maximum length of the name of a control is 30 characters
+- Before saving, the settings page checks that the settings fit into the memory of the device (the limit of the Shelly is 253 bytes per value). If they don't fit, nothing is saved and the reason is told
+- **Save notice on the page instead of a dialog**: "Saved" is shown for a moment below the Save button, and it does not need to be acknowledged. An error is shown in the same place in red and stays visible until the next save. The same applies to an error of the manual override
+- **The value of checkboxes is shown as text** next to the box: Yes / No or On / Off (earlier "ON/OFF" or no text). Tapping the text toggles the box, which makes it easier to use on a phone
+- **Phone layout**: backup hours six in a row, the rows of the manual override wrap in a controlled way, the language choice is bigger and a hint closes with a tap
+- **The settings page shows only the settings of the selected mode** (manual, price limit or cheapest hours). The values of the other modes are kept
+- **Manual override on the settings page** as a visible section instead of two question dialogs: the state of the output right now, the duration and the buttons On and Off. For an override in effect, its state and end time are shown, and it can be cancelled with a button. During it, only the same direction can be given again (extension); changing the direction needs a cancel. The duration is counted from the clock of the device (before: from the clock of the browser). The output follows the override in a couple of seconds (before: after at most 10 seconds), and the request is retried if the device is busy at the moment
+  - After pressing, a wait sign is shown until the device has taken the override into use, and the page fetches the status every second during that time
+- **Manual override with an HTTP request in minutes**: new parameter `mi` (duration in minutes from now, `0` cancels). The earlier `ts` (end time) works as before
+- **Changing the settings with an HTTP request**: the new request `r=w` changes the saved settings of a control with named parameters and takes the changed settings into use: enabled (`en`), outputs (`o`), override hours (`f`), hour counts (`m2.c`, `m2.c2`), price limits (`m1.l`, `m2.l`, `m2.m`) and the state of the manual mode (`m0.c`). The request does not change the mode
+- **HTTP interface** is described in the README
+- **Footer of the status page**: start time and uptime from the clock of the device, memory usage of the script (at rest, peak since the start and the available memory) and the version
+- **Sequential hours per period**: with two custom periods, "Sequential" is chosen separately for both periods (new setting `m2.s2`). In old settings period 2 gets the same value as period 1, so the operation does not change in an update
+- **Bilingual user interface** (Finnish / English) from the same code. The language is selected by the language of the browser, and it can be changed with the FI | EN choice at the top of the page (the choice is saved in the browser). The English texts are in the files `src/statics/en.js` and `src/statics/en-config.js` (texts of the settings page), and the device sends them only to the English user interface
+
+### Changed
+- **Format and keys of the settings**: the settings are saved in the KVS memory as a list of values without the names of the settings, in the keys `porssisahko` and `porssisahko-1`...`porssisahko-3` (earlier JSON text in the keys `porssi`...). Even the longest settings are now about half of the length limit of the Shelly. The settings of version 3.x are read once in the update, and the settings of version 10 are made by them. After that, the settings of version 3.x are not used or written anymore
+- **Saving the settings no longer fetches the prices again.** Exception: changing the country
+- **After the start of the device**, the outputs are not controlled before the time has been received or three minutes have passed (earlier the emergency control switched the output at once and the price control switched it back a few seconds later, so each power outage caused an unnecessary double switching). During that time the output is in the state of the own start setting of the Shelly. In the same way, the backup hours are taken into use only when the price request has failed three times in a row (about 15 seconds), not at once from the first failure. The manual mode works at once as before
+- **Retries of a failed price request become less frequent**: three tries about 5 seconds apart, then one try 2 minutes apart three times and after that every 10 minutes until the request succeeds (earlier three tries 2 minutes apart continuously). The fast first tries help in a momentary disturbance, and in a longer outage the slower pace follows the good manner of not repeating requests to a service frequently. Changing the country fetches the prices at once, and when the day changes the request is made by the normal schedule (see the next item)
+- **Price requests at 15:00 and when the day changes** are made with a device specific delay of 3-5 minutes after the full hour. The delay is calculated from the MAC address of the device, so the devices of the same site don't fetch at the same moment and the requests on the full hour (e.g. the first 10 s of version 3.x) are not hit. The interface of Elering sometimes has about 1-2 minutes of problems with reachability right after midnight, and the delay passes it. At midnight the prices of the next day are already in use, so the delay does not affect the control. At the start and when the settings change, the prices are fetched at once
+- **If the run of one control fails, the other controls are still run.** Otherwise the controls are always run in the order #1, #2, #3, as before
+- **An output that is not in the device is not tried again** every 10 seconds, but a warning is shown about it
+- **On the status page, the name of the device** is shown as "Shelly" if the device has no name (earlier "Ei asetettu" (not set) in italics)
+- **An empty output list means "no outputs"**: the logic is run, but the outputs are not touched. The settings page saves an empty field as output 0
+- **The status page** highlights the current row by the clock of the device instead of the clock of the browser
+- **The selection of sequential hours** can differ from the earlier only if the price sums of two periods are exactly the same
+- **For a failed price request, only the response code and the length of the answer are written to the log.** The link of the log row to an issue of the original project has been replaced with a reference to the README (`see README`)
+- **A history row** written before the device has got the time is shown with the time `00.00.0000 00:00`
+- **The time of the history has the accuracy of a minute**. The rows are shown in the order of the events, the newest at the top
+- **The log row of the start** shows the address of the cable network if the device is connected with a cable. The address `0.0.0.0` of an unused connection is not shown
+- **The page is wider**, and the heading "Keskiarvo" of the status page is now "Keskihinta" (in English "Average")
+
+### Fixed: spot price control
+- **An invalid setting in the KVS memory** (broken JSON or a value of the wrong type) stopped the script or left it permanently stuck
+- **Period length 0** caused an endless loop in the device and on the status page
+- **A request to load the settings** without a valid number of a control stopped the script. A request without a number now loads the settings of all controls and the common settings
+- **An empty output list** left the script permanently stuck
+- **A request to load the settings was lost** if the script was running at that moment
+- **Incomplete settings were not completed** when the settings were loaded again during the run
+- **An invalid output number** in control #1 prevented the controls #2 and #3
+- **In a new installation** the controls shared the same settings object, so a change in one was shown in the others
+- **Clock change days**:
+  - The prices included hours of the adjacent day
+  - When changing to winter time, the logic was not run in the repeated hour
+  - When changing to summer time, the borders of the periods were one hour late for the rest of the day (e.g. the custom period 07-20 worked 08-21)
+  - When changing to winter time, the last hour of the day was missing from the prices before the clock change and the first one after it. Now the prices of the clock change day are fetched whole (the request is one hour longer at both ends), and a period starting at 00 or ending at 24 also covers the first and the last hour of the 25-hour day
+  - The clock change fetched the prices of the day again on all devices at the same second. Now the prices are not fetched again when they are in memory: the prices are saved by timestamps, so they stay right over the clock change. Another change of the time zone fetches the prices again as before
+- **When the clock moved backwards**, the pause in the price request after errors did not end
+- **During a price outage** the logic was run and the outputs written unnecessarily after each failed request, also when there were no prices of today at all and the control was on the backup hours. Now during an outage the logic is run only when the backup hours start and on the full hours
+- **An invalid answer to the price request** (e.g. an error page) could crash the script by running out of memory
+
+### Fixed: user interface
+- **The settings page** could show the old values a moment after a save, although the save had succeeded, because the device still returns the old settings for a few seconds. A new save would then have written the old values back. Now the fields are filled from the device only when the device has the saved settings. If the settings of the device still differ from the saved ones after 15 seconds, the fields are updated to the values of the device
+- **Saving the settings** failed when the settings were long (error `length should be less than 255`). In the original version the limit was exceeded only with extreme settings, for example when all backup hours were selected, all hours were overridden on and there were four outputs. This is not a real use case, but technically the save limit was already reached then. The Shelly allows 253 bytes for a value and counts the length from the form in which the text is saved: as a UTF-8 encoded JSON string. A normal character takes one byte, for example ä two, and a double quote and a backslash two, because they are saved escaped (`\"` and `\\`). This is a common way of saving, not a special case of this script. When the settings were saved with their names as JSON text, the settings of a control had 54 double quotes, so less than 200 characters of real space were left. The new format takes clearly less space, so also the new settings of version 10 fit into this limit (see Changed)
+- **The page did not open in the Brave browser of an iPhone** (error `"" is not a constructor`). The code of the page had a variable named `URL`, which hid the browser function of the same name also from the code added to the page by the browser. The fault was already in the original version, and it showed on an iPhone when the tracker and ad blocking of Brave was on (default). In Brave on a computer the fault did not appear
+
+### Fixed: add-ons
+- `shelly-porssisahko-1-instance-no-history.js`: the history grew without limit, although it was supposed to be off
+- `shelly-porssisahko-ht-sensor-temp.js`: the maximum age of the temperature was compared in the wrong unit, so an outdated reading was used. The limit is now 12 hours, as the name of the setting says
+- `shelly-porssisahko-addon-temp.js`: the temperature was taken into account only when the control was checked anyway, that is once an hour with the hourly resolution (issue #39 of the original project). Now a change of the temperature is reacted to in about 10 seconds. The limits have a hysteresis (default 0.5 °C), so that the output does not switch back and forth at the limit, and the interval of the checks made because of the temperature is at least 5 minutes. The limits, the hysteresis, the minimum interval and the choice of the fast reaction are variables at the start of the add-on
+- `shelly-porssisahko-addon-temp.js` and `shelly-porssisahko-addon-temp-hours.js`: the number of the temperature sensor is the variable `TEMP_SENSOR` at the start of the add-on (default 100 as before). Earlier the sensor 100 was always read, so in an Add-on with several sensors the sensor to use could not be chosen
+- `shelly-porssisahko-open-meteo-api.js`: if the weather forecast was not received, the output was not controlled at all. Now the set hours are used and the forecast is fetched again at the next run of the logic
 - `shelly-porssisahko-config.js`:
-  - Pohjaan lisätty uudet asetukset (ohjausten määrä, historian pituus, hinnan tarkkuus, jakson 2 peräkkäiset tunnit, siirtotuote sekä siirtomaksujen päivät ja kellonajat)
-  - Ohjausten #2 ja #3 muutokset tulevat voimaan heti (aiemmin vasta pääskriptin uudelleenkäynnistyksessä)
-  - Lähtö- ja nimilista korvataan kokonaan (aiemmin listaa ei voinut lyhentää)
+  - The new settings have been added to the template (number of controls, history length, price resolution, sequential hours of period 2, transfer product and the days and times of the transfer fees)
+  - The changes of the controls #2 and #3 take effect at once (earlier only when the main script restarted)
+  - The output and name lists are replaced completely (earlier a list could not be shortened)
 
-### Huomioitavaa päivittäessä
-- **Asetukset säilyvät päivitettäessä versiosta 3.x.** Uudet asetukset saavat oletusarvot
-- **Paluu versioon 3.x onnistuu asentamalla version 3.x skripti takaisin.** Sen asetukset ovat tallessa omissa muistipaikoissaan siinä tilassa kuin päivityshetkellä. Version 10 aikana tehdyt asetusmuutokset eivät siirry takaisin
-- **Oma ohjelma tai skripti, joka kirjoittaa asetuksia suoraan KVS-muistiin**, pitää päivittää uusiin avaimiin ja uuteen tallennusmuotoon (ks. README, Mihin asetukset tallentuvat?). Vanhoihin avaimiin kirjoitettu asetus ei enää vaikuta. Erillinen asetusskripti `shelly-porssisahko-config.js` on päivitetty
-- **Omat lisäskriptit**: hinnat (`_.p`) ja historia (`_.h`) ovat nyt pakattuja merkkijonoja. Skripti, joka lukee niitä suoraan, ei toimi muuttamatta. `_.s.p[0].now`, `avg`, `low` ja `high` sekä asetukset (`_.c`) toimivat kuten ennen
-- **Tilarajapinta** (`?r=s` ja `?r=h`): hinnat ja historia palautetaan base64-muodossa. Ulkoinen ohjelma, joka lukee näitä, pitää päivittää; valmiit purkufunktiot version 3.4.0 muotoon ovat tiedostossa docs/unpack.md. Tilavastauksessa on uusi kenttä `m` (skriptin muisti: käytössä levossa, huippu ja koko muisti tavuina) sekä hintahaun tilastoja (`s.fB`, `s.fH`, `s.fPk`, `s.fPkTs`, `s.fPkH`: vastauksen ja otsakkeiden pituus, haun nostama muistihuippu)
-- **Ulkoinen ohjelma, joka laskee siirtomaksut itse**: kausisiirrossa siirtomaksu riippuu päivämäärästä ja viikonpäivästä. Purkufunktiolle (docs/unpack.md) annetaan siksi yleiset asetukset uutena valinnaisena parametrina. Ilman sitä se laskee kuten ennen
-- Skriptin koko kasvoi (22,5 kt -> 45,6 kt, lisäosaversiot 49-52 kt). Koko ei vaikuta laitteen muistinkäyttöön eikä toimintaan, ainoa raja on Shellyn sallima skriptin enimmäiskoko 65,5 kt
-- **Koontivaihe** muuttaa skriptin `let`- ja `const`-muuttujat `var`-muotoon ennen minimointia. Vanhemmat laiteohjelmistot (esimerkiksi Gen 2:n 1.3.2) käsittelevät lohkon sisällä esiteltyä `let`-muuttujaa kuin `var`-muuttujaa, jolloin lohkon muuttuja voi ylikirjoittaa samannimisen ulomman muuttujan. Minimoidussa koodissa tämä tulee esiin herkemmin, koska minimointi lyhentää eri muuttujien nimet samoiksi kirjaimiksi ja yhdistää funktioita. Tämä vaikuttaa vain muodostetun scriptin lopputuloksen sisältöön, eikä siten ole vaikutusta koodin kirjoittamiseen tai scriptin käyttäjälle - patsi scripti toimii tältä osin nyt luotettavasti eikä aiheuta täysin satunnaisia ongelmia buildin optimoinneista ja laiteohjelmiston versiosta riippuen.
-- **Testattu laitteilla** Shelly Pro 2 Gen2 (laiteohjelmisto 1.3.2, 1.3.3 ja 2.0.1), Shelly Outdoor Plug S Gen3 (2.0.1) ja Shelly 1 Gen4 (1.5.99 ja 2.0.1), jokaisella uutena asennuksena ja päivityksenä versiosta 3.4.0. Pro 2 on testattu sekä Wi-Fillä että kaapeliverkossa. Tulokset laiteohjelmistoittain: test/README.md
-
-## [3.4.0] - 04.11.2025
-- Historia palautettu ennalleen vastaamaan v. 3.2.0
-- Muistin käyttö testattu Shelly Pro3:lla (kolme ohjausta ja historia) - reserviä jää vielä ~4000 tavua
-
-```
-script:1: {
-  id: 1,
-  running: true,
-  mem_used: 11886,
-  mem_peak: 21434,
-  mem_free: 13300,
-  cpu: 2
-},
-```
-
-## [3.3.1] - 01.11.2025
-- Bugikorjaus: Desimaalipilkku ei toiminut (vain piste)
-  - Kiitos [https://github.com/vaahtokarkki](https://github.com/vaahtokarkki)
-
-## [3.3.0] - 30.09.2025
-- Tuki 15 minuutin välein vaihtuvalle sähkön hinnalle
-  - Skripti laskee jokaiselle tunnille hinnan keskiarvon ja toimii tunneittain, kuten ennenkin
-- HUOM: Historia toistaiseksi pois käytöstä, kunnes max. muistin käyttö hahmottuu paremmin.
-
-## [3.2.0] - 10.02.2025
-- Historiaan tallennetaan rivi vain ohjauksen muuttuessa
-- Bugikorjaus: Käsiohjauksen tila näkyi väärin tilasivulla
-  - Kiitos [https://github.com/jpsarin](https://github.com/jpsarin)!
-- Bugikorjaus: Ohjausta vaihtaessa perutaan aina mahdollinen edellinen datan haku
-  - Toivottavasti korjaa [issue #45](https://github.com/jisotalo/shelly-porssisahko/issues/45)
-
-## [3.1.1] - 24.11.2024
-- Bugikorjaus: Käänteinen ohjaus ei näkynyt oikein tilasivulla
-  - Kiitos [https://github.com/joomoz](https://github.com/joomoz)!
-
-## [3.1.0] - 22.11.2024
-- Lisätty tarkistus kellonajan muuttumiselle
-  - Jos aika muuttuu yllättäen yli 5 min, haetaan hinnat ja suoritetaan logiikat uusiksi
-  - Esim. pitkään ilman nettiyhteyttä ja kello alkaa näyttää väärin
-- Bugikorjaus: Shellyn käynnistyessä päivämäärä ja aika saattoivat olla hetken aikaa menneisyydestä
-  - Aiemmissa firmiksissä vuosi oli aina 1970 jos aika ei ollut tiedossa, ei enää
-  - Muutettu käyttämään toista tapaa varmistamaan, että onko kellonaika tiedossa
-  - Liittyy [issue #33](https://github.com/jisotalo/shelly-porssisahko/issues/33)
-- Bugikorjaus: Jos nykyistä tuntia ei löydy hintatiedoista, hylätään hinnat ja haetaan ne uusiksi
-  - Liittyy [issue #33](https://github.com/jisotalo/shelly-porssisahko/issues/33)
-- Bugikorjaus: Jos maksimihinta oli pienempi kuin aina päällä -raja, näytettiin ohjauksia väärin tilasivulla.
-  - Ohjaus kuitenkin toimi kuten suunniteltu
-  - [Katso issue #31](https://github.com/jisotalo/shelly-porssisahko/issues/31)
-
-Samalla lisätty ohjeet `shelly-porssisahko-ht-sensor-temp.js` -skriptiin, miten käyttää sitä uudempien H&T-mallien kanssa.
-
-## [3.0.0] - 12.11.2024
-**HUOM:** Päivittäessä v.2 -> v.3 asetukset nollaantuvat.
-
-- Tuki kolmelle yhtäaikaiselle ohjaukselle
-  - Jokaiselle voidaan määrittää omat asetukset ja lähdöt
-  - Käyttöliittymässä valitaan, minkä ohjuksen tilaa, historiaa ja asetuksia käytetään.
-- Näytetään ohjausrivillä ***, jos kyseessä on pakko-ohjaus
-- Parannettu toimintaa vikatilanteissa (jos hinnat puuttuvat / virheelliset)
-- Jos sivun lataaminen epäonnistuu, mahdollistetaan uudelleenyritys
-- Oletus-ALV muutettu 25.5%
-- Maan valinta
-- Paljon parannuksia ja optimointeja konepellin alla
-- Asetukset tallennetaan JSON-muodossa (voi muokata käsin KVS alta)
-
-## [2.13.0] - 14.07.2024
-- Muutos: Kun vuorokausi vaihtuu, hinnat haetaan aina varalta uudelleen ([Katso issue #26](https://github.com/jisotalo/shelly-porssisahko/issues/26))
-  - Aiemmin käytettiin jo tiedossa olevia hintoja datan säästämiseksi ja optimoimiseksi
-  - Aiemmin jos Nordpoolin hinnoissa oli klo 15:00 virheitä, virheelliset hinnat jäivät voimaan, vaikka korjattu data oli ollut saatavilla
-
-## [2.12.5] - 02.04.2024
-- Bugikorjaus: Seuraavan päivän hinnat haettiin kesäaikaan siirtymisen takia vasta 16:00 (15:00 sijaan)
-
-## [2.12.4] - 20.03.2024
-- Bugikorjaus: Korjattu `vain muuttuessa` -ohjausasetus
-  - Ohjaus saatettiin ylikirjoittaa vaikka ei pitänyt
-  - Historiaan kirjoitettiin tuplarivejä
-
-## [2.12.3] - 09.03.2024
-- Lisätty mahdollisuus pyytää `USER_OVERRIDE`-funktiosta logiikan uudelleen suoritusta (palauttamalla `null` takaisinkutsulla)
-- Lisätty uusi esimerkki: **Ulkolämpötilan hakeminen sääpalvelusta ja sen hyödyntäminen** (`shelly-porssisahko-open-meteo-api.js`)
-  - Hakee kuluvan vuorokauden alhaisimman lämpötilan Open-Meteo-palvelusta koordinaattien perusteella ja muuttaa sen perusteella ohjaustunteja
-
-## [2.12.2] - 06.03.2024
-- Uusi ominaisuus: Vapaavalintaiset ajanjaksot
-  - Voi valita yhden tai kaksi vapaavalintaista ajanjaksoa ja niille halutut tuntimääräät
-  - Esim *"kolme halvinta tuntia yöllä kello 00-06 väliltä ja yksi halvin tunti illalla kello 18-21 väliltä"*
-
-## [2.11.2] - 05.02.2024
-- Bugikorjaus: Hinnan keskiarvon laskennan virhe
-  - Alussa laskenta näytti oikein, mutta joka päivä virhe alkoi kasvaa suuremmaksi
-
-## [2.11.1] - 01.02.2024 (2)
-- Bugikorjaus: Skripti ei aina käynnistynyt oikein Shellyn bootatessa / herätessä
-  - **HUOMIO: Koskee versioita 2.90...2.11.0!**
-  - Useamman lähdön ohjauksen yhteydessä tullut bugi, joka aiheuttaa välillä skriptin kaatumisen Shellyn käynnistyksen yhteydessä.
-
-## [2.11.0] - 01.02.2024
-- Seuraavan päivän hinnat ja toteutuva ohjaus etusivulla
-- Uusi asetus: Lähdön ohjaus
-  - Voi asettaa niin että lähtö asetetaan vain sen muuttuessa
-  - Näin ohjauksen ylikirjoitus toimii kätevämmin Shellyn sovelluksesta tai hallinnasta
-- Ohjaushistorialle oma välilehti
-- Pieniä parannuksia ja optimointeja
-- Lisätty esimerkki kuink Plus Add-onin mittaamalla lämpötilalla voidaan muuttaa halvimpien tuntien määrää
-
-## [2.10.2] - 21.01.2024(2)
-- Lisätty koodin tarkistus että halvimpien tuntien lukumäärä <= jakson pituus
-  - Havaittu ongelma kun H&T skriptissä oli isompi tuntimäärä (koska käyttäjän skriptin muutoksia ei tarkisteta)
-
-## [2.10.1] - 21.01.2024
-- Pakko-ohjauspainikkeella voi valita, haluaako pakko-ohjata ohjauksen päälle vai pois
-- Tuntikohtaisissa pakko-ohjauksissa voi valita, haluaako pakko-ohjata ohjauksen päälle vai pois
-- Uusi asetus: Ohjausminuutit
-  - Voidaan määritellä montako tunnin ensimmäistä minuuttia ohjaus on päällä (mahdollistaa esim. 30 minuutin ohjaukset)
-  - Vakiona 60 min, eli koko tunti (kuten ennenkin)
-- Lisätty parametreja `USER_CONFIG`-kutsuun
-- Mahdollista näyttää lisätietoa käyttöliittyällä käyttäjäskriptin/hienosäätöskriptin tilasta, päivitetty esimerkit sen mukaiseksi
-- Lisätty esimerkki kuinka Shelly H&T lämpötilaa voi hyödyntää ohjauksessa
-
-## [2.9.0] - 16.12.2023
-- Uusi ominaisuus: Useamman lähdön ohjaaminen samaan aikaan
-  - Ohjattavat lähdöt -kenttään voi asettaa useamman lähdön pilkuilla erotettuna, esim `0,100` asettaa skriptin ohjaamaan lähtöjä 0 ja 100.
-  - HUOM: Erilliset asetukset eri lähdöille eivät ole mahdollisia, tämän kehitys on suunnitelmissa. [Katso issue #16](https://github.com/jisotalo/shelly-porssisahko/issues/16)
-
-## [2.8.2] - 25.11.2023
-- Lisätty laitteen nimi myös sivun otsikkoon (selaimen otsikkopalkkiin)
-- Parannettu checkboxien käytettävyyttä (voi klikata myös tekstejä, nyt kun on vapaata muistia)
-
-## [2.8.1] - 24.11.2023 (2)
-- Jos laittelle ei ole annettu nimeä, näytetään nimen tilalla "Ei asetettu"
-- Päivitetty kääntämisprosessia
-
-## [2.8.0] - 24.11.2023
-- Uusi ominaisuus: Laitteen nimi näytetään tilasivulla
-  - Asetetaan Shellyn omista asetuksista
-- Uusi ominaisuus: käyttäjän oma funktio / ylikirjoitus
-  - Käyttäjä voi lisätä skriptin loppuun oman funktion `USER_OVERRIDE`, joka ajetaan ennen ohjausta
-  - Tällä voidaan tehdä omia ohjauksen lisäehtoja tai esimerkiksi lämpötilaohjaus
-  - Katso esimerkit: [https://github.com/jisotalo/shelly-porssisahko/#lisätoiminnot-ja-omat-skriptit](https://github.com/jisotalo/shelly-porssisahko/#lisätoiminnot-ja-omat-skriptit)
-- Uusi ominaisuus: asetusten määrity skriptistä
-  - Skriptin asetukset voidaan määrittää ilman web-käyttöliittymää skriptistä
-  - Käyttäjä voi lisätä oman funktion `USER_CONFIG`, joka muuttaa asetukset
-  - Mahdollistaa asetukset muuttamisen esim. Shellyn pilvipalvelun kautta (skriptiä editoimalla)
-  - Katso esimerkki: [https://github.com/jisotalo/shelly-porssisahko/#esimerkki-asetukset-suoraan-skriptiin-ilman-käyttöliittymää](https://github.com/jisotalo/shelly-porssisahko/#esimerkki-asetukset-suoraan-skriptiin-ilman-käyttöliittymää)
-
-## [2.7.2] - 10.11.2023
-- Bugikorjaus: Hintojen haku ei toiminut klo 00-02 välillä
-  - Aikavyöhykkeen selvityksen toteutus muutettu järkevämmäksi
-- Bugikorjaus: Jos aikavyöhykevalinnasta johtuen hintoja ei saatu koko vuorokaudeksi (alle 24 tuntia), skripti ei toiminut oikein
-  - Todennäköisesti ei vaikutusta, sillä kaikki toimi Suomen/Viron aikavyöhykkeillä
-
-## [2.7.1] - 09.11.2023
-- Muutos/korjaus: Jos käsiohjaus, ei välitetä onko hintatiedot tai kellonaika OK - totellaan vain käsiohjausta
-- Bugikorjaus: Jos kellonaika ei ollut tiedossa skriptin käynnistyessä, ohjaus ei toiminut heti (vaan vasta kun kellonaika saatiin tai tunti vaihtui)
-
-## [2.7.0] - 05.11.2023
-- Uusi ominaisuus: automaattinen aikavyöhyke (eli myös autom. kesä/talviaika)
-  - Shelly laskee aikaeron UTC-ajan ja paikallisen ajan välillä -> Käytetään aina oikeaa aikavyöhykettä hintojen haussa
-  - Jos aikaero muuttuu, haetaan hinnat uusiksi (esim. kun kesä/talviaika vaihtuu)
-  - Lisätiedot: [Issue #7](https://github.com/jisotalo/shelly-porssisahko/issues/7)
-- Firmware-vaatimus on 1.0.7. Vanhemmille ei luvata tukea.
-  - Tässä firmisversiossa parannettiin skriptien muistinhallintaa
-
-## [2.6.1] - 29.10.2023
-- Bugikorjaus: Pikainen paikkaus jotta toimii kellojen siirron jälkeen
-  - Koodiin on valitettavasti unohtunut kiinteä aikavyöhyke
-  - Muutettu kiinteä aikavyöhyke +03:00 -> +02:00 väliaikaisesti
-  - Parempi ratkaisu työn alla (joka hoitaa tämän automaattisesti)
-
-## [2.6.0] - 23.10.2023
-- Lisätty uusi ominaisuus: päivän keskiarvon käyttö hintarajana
-  - Jos syöttää mihin tahansa seuraavista kentistä arvon `avg`, käytetään päivän keskiarvoa kiinteän arvon sijaan
-    - **käsiohjaus**: hintaraja
-    - **jakson halvimmat tunnit**: aina päällä -raja, maksimihinta
-
-## [2.5.1] - 21.10.2023 (2)
-- Bugikorjaus: Jos asetti pakko-ohjauksen x tunniksi painikkeella, se kyllä toimi, mutta tuli virheilmoitus
-
-## [2.5.0] - 21.10.2023
-- Lisätty uusi asetus: maksimihinta 
-  - Ohjaustapaan **jakson halvimmat tunnit**
-  - Jos hinta on yli asetetun rajan, lähtöä ei laiteta päälle (vaikka olisi halvimpia tunteja)
-- Asetettu minimi- ja maksimirajojen vakioarvot -999 ja 999 c/kWh
-  
-## [2.4.0] - 19.10.2023
-- Lisätty uusi asetus: Perättäiset tunnit
-  - Valitaan perättäiset tunnit siten että hinnan keskiarvo on mahdollisimman alhainen
-- Kasvatettu ohjaushistoria 12->24h
-- Bugikorjaus: Tilasivulta saattoi vahingossa pystyä painaan asetussivun painikkeita
-
-## [2.3.1] - 18.10.2023
-- Optimoitu paljon muistin käyttöä
-  - Lisää tilaa tuleville ominaisuuksille
-  - Poistettu animaatioita ja muita karkkeja käyttöliittymästä tilan aikaansaamiseksi
-
-## [2.3.0] - 17.10.2023
-- Lisätty uusi asetus: käänteinen ohjaus
-  - Jos ruksittu, relelähtö on aina päinvastainen kuin normaalisti
-- Optimoitu muistin käyttöä
-
-## [2.2.0] - 13.10.2023
-- Lisätty uusi ominaisuus: pakko-ohjatut tunnit
-  - Voi pakottaa että ohjaus on päällä aina tiettyinä tunteina
-  - Kiitos ideasta petri1973 ([issue #4](https://github.com/jisotalo/shelly-porssisahko/issues/4))
-- Parannettu toimintaa ongelmatilanteissa
-- Optimoitu muistin käyttöä
-  - Vanhat varmuustunti-asetukset katoavat päivityksen yhteydessä
-  - Kommentoitu lokituksia pois shelly-koodista toistaiseksi
-- Bugikorjaus: Jos hintojen luku epäonnistui, skripti kaatui
-- Bugikorjaus: Korjattu varmuustuntien toiminta
-
-## [2.1.0] - 12.10.2023
-- Lisätty asetussivulle kaksi nappia
-  - Pakko-ohjaus (lähdön voi pakottaa päälle x tunniksi - ei väliä onko hinta kallis vai halpa)
-  - Linkki Shellyn hallintapaneeliin
-- Otettu `Access-Control-Allow-Origin` vakiona pois käytöstä tietoturvan vuoksi
-  - Paikallinen käyttöliittymäkehitys ei onnistu ilman tätä
-  - Kehitystä ja API:n muualta käyttöä varten rivi pitää kommentoida käyttöön `src/shelly-porssisahko.js`-tiedostosta
-- README päivitetty
-
-## [2.0.1] - 10.10.2023
-- Bugikorjaus: Käsiajon ohjauksen ja hätätilaohjauksen muuttaminen ei toiminut
-
-## [2.0.0] - 10.10.2023
-- Versio 2 julkaistu (tehty täysin uusiksi)
+### Notes on updating
+- **The settings are kept when updating from version 3.x.** New settings get their default values
+- **Going back to version 3.x works by installing the script of version 3.x back.** Its settings are kept in their own keys in the state they were in at the time of the update. Changes to the settings made during version 10 don't move back
+- **An own program or script that writes settings directly to the KVS memory** must be updated to the new keys and the new format (see README, [Where are the settings saved?](docs/manual.md#where-are-the-settings-saved)). A setting written to the old keys no longer has an effect. The separate settings script `shelly-porssisahko-config.js` has been updated
+- **Own add-on scripts**: the prices (`_.p`) and the history (`_.h`) are now packed strings. A script that reads them directly does not work without changes. `_.s.p[0].now`, `avg`, `low` and `high` and the settings (`_.c`) work as before
+- **Status interface** (`?r=s` and `?r=h`): the prices and the history are returned in base64 format. An external program that reads them must be updated; ready functions for unpacking to the format of version 3.4.0 are in the file [docs/unpack.md](docs/unpack.md). The status answer has a new field `m` (memory of the script: in use at rest, peak and the whole memory in bytes) and statistics of the price request (`s.fB`, `s.fH`, `s.fPk`, `s.fPkTs`, `s.fPkH`: length of the answer and of the headers, memory peak raised by the request)
+- **An external program that calculates the transfer fees by itself**: with the seasonal transfer, the transfer fee depends on the date and the weekday. So the common settings are given to the unpack function ([docs/unpack.md](docs/unpack.md)) as a new optional parameter. Without it, it calculates as before
+- The size of the script grew (22.5 kB -> 45.6 kB, add-on versions 49-52 kB). The size does not affect the memory usage or the operation of the device, the only limit is the maximum script size of 65.5 kB allowed by the Shelly
+- **The build** changes the `let` and `const` variables of the script to `var` before the minimization. Older firmware (for example 1.3.2 of Gen 2) handles a `let` variable declared inside a block like a `var` variable, so the variable of the block can overwrite an outer variable of the same name. In minimized code this shows more easily, because the minimization shortens the names of different variables to the same letters and combines functions. This affects only the content of the built script, so it has no effect on writing the code or for the user of the script - except that the script now works reliably in this respect and does not cause completely random problems depending on the optimizations of the build and the firmware version.
+- **Tested on devices** Shelly Pro 2 Gen2 (firmware 1.3.2, 1.3.3 and 2.0.1), Shelly Outdoor Plug S Gen3 (2.0.1) and Shelly 1 Gen4 (1.5.99 and 2.0.1), each as a new installation and as an update from version 3.4.0. The Pro 2 has been tested both with Wi-Fi and in a cable network. Tested devices: [README.md](README.md#hardware-and-wiring) (results by firmware in [test/README.md](test/README.md#laitteilla-tehdyt-testit), in Finnish)

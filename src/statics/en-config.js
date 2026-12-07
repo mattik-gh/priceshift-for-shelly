@@ -1,13 +1,14 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0 
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  * 
  * v10: English translations of the user interface (texts that are used only in the settings)
  * Loaded when the settings are opened (see openTab() in s.js) - one file with all texts would be too large
@@ -19,10 +20,16 @@
 Object.assign(TR, {
   //Settings
   "YLEISET ASETUKSET": "COMMON SETTINGS",
-  "Maa": "Country",
-  "Suomi": "Finland",
-  "Viro": "Estonia",
-  "Liettua": "Lithuania",
+  "Hintalähde": "Price source",
+  "Valitse Energy-Chartsin alue": "Select the area of Energy-Charts",
+  "Oma proxy": "Own proxy",
+  "Proxyn osoite": "Proxy address",
+  "Oman hintaproxyn osoite, esim. http://192.168.1.50/prices. Proxyn avain osoitteen perään: ?k=xxxx-yyyy-zzzz. Osoite tarkistetaan, kun kentästä poistutaan.": "Address of your own price proxy, e.g. http://192.168.1.50/prices. The key of the proxy after the address: ?k=xxxx-yyyy-zzzz. The address is checked when you leave the field.",
+  "Tarkistetaan...": "Checking...",
+  "Proxyn kello eroaa tästä laitteesta %s min": "Proxy clock differs from this device by %s min",
+  "OK: %s hintaa": "OK: %s prices",
+  "Osoitteen pitää alkaa http:// tai https:// (enintään 64 merkkiä, ei välilyöntejä)": "The address must start with http:// or https:// (max 64 characters, no spaces)",
+  "Anna oman proxyn osoite: http:// tai https://, enintään 64 merkkiä": "Enter the address of your own proxy: http:// or https://, max 64 characters",
   "Ohjausten määrä": "Number of controls",
   "Ohjaus on sääntö, joka kytkee yhtä tai useampaa lähtöä sähkön hinnan mukaan. Jokainen ohjaus vie muistia, joten valitse vain tarvittava määrä.": "A control is a rule that switches one or more outputs by the electricity price. Each control uses memory, so select only as many as needed.",
   "Historian pituus": "History length",
@@ -31,21 +38,16 @@ Object.assign(TR, {
   "48 riviä": "48 rows",
   "72 riviä": "72 rows",
   "96 riviä": "96 rows",
-  "Jaetaan käytössä olevien ohjausten kesken.": "Shared between the enabled controls.",
+  "Jaetaan tasan käytössä olevien ohjausten kesken.": "Shared equally between the enabled controls.",
   "Sähkön ALV": "VAT",
   "Siirtomaksut": "Transfer fees",
-  "Aikasiirrossa päivä- ja yömaksu ovat voimassa joka päivä kellonajan mukaan. Kausisiirrossa päivämaksu on voimassa vain talvikauden arkipäivinä (ma-la), muina aikoina \"muu aika\" -maksu. Päivät ja kellonajat näkyvät maksujen perässä. Niitä voi tarvittaessa muuttaa etäasetusten skriptillä.": "Time-of-day transfer: the day and night fees apply every day by the time of day. Seasonal transfer: the day fee applies only on winter weekdays (Mon-Sat), at other times the \"other times\" fee. The days and hours are shown after the fees. They can be changed with the remote settings script if needed.",
-  "Aikasiirto": "Time-of-day transfer",
-  "Kausisiirto": "Seasonal transfer",
-  "ma-la": "Mon-Sat",
-  "muu aika": "other times",
-  "joka päivä": "every day",
+  "Päivämaksu on voimassa valittuina viikonpäivinä päivätunteina, kausisiirrossa vain talvikaudella. Muulloin on voimassa \"muu aika\". Päivät ja kellonajat näkyvät hintojen perässä. Poikkeavat päivät ja kellonajat voi asettaa siirtomaksu-skriptillä. Huom. Sähkövero: ks. Readme.": "The day fee applies on the selected days of the week during the day hours, with seasonal transfer only in the winter season. Otherwise \"other times\" applies. The days and hours are shown after the prices. Different days and hours can be set with the transfer fee script.",
   "OHJAUS #": "CONTROL #",
   "Käytössä": "Enabled",
   "Nimi": "Name",
   "Ohjaustapa": "Mode",
   "Ohjattavat lähdöt": "Shelly outputs",
-  "0 = Ensimmäinen lähtö, useampi pilkulla erotettuna (0,1)": "0 = First output, several separated by commas (0,1)",
+  "0 = releen ensimmäinen lähtö. Useaa lähtöä samalla ohjauksella: pilkulla erotettuna (0,1). Virtuaalikytkin: 6200 = boolean:200.": "0 = first output of the relay. Several outputs with one control: separated by commas (0,1). Virtual switch: 6200 = boolean:200.",
   "Lähtöä ei ole määritetty. Anna lähdön numero (yleensä 0) ja tallenna.": "No output defined. Enter the output number (usually 0) and save.",
   "Lähdön ohjaus": "Write outputs",
   "Aina tarkistaessa: lähtö asetetaan uudelleen tunnin, 30 min tai 15 min välein (hinnan tarkkuuden mukaan). Vain muuttuessa: lähtö asetetaan vain, kun ohjauksen tila vaihtuu, joten lähtöä voi välillä ohjata myös muualta.": "Always: output is set again every hour, 30 min or 15 min (by the price resolution). On-change: output is set only when the control state changes, so it can also be switched from elsewhere in between.",

@@ -1,12 +1,17 @@
 /**
- * Versio shelly-porssisahko-1-instance-no-history.js: yksi ohjaus, ei historiaa (pienin muistinkäyttö)
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
+ * Versio priceshift-1-instance-no-history.js: yksi ohjaus, ei historiaa (pienin muistinkäyttö)
  */
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { boot } = require('../helpers');
 const { loadAddon } = require('../sim/addon-alone');
 
-const script = 'shelly-porssisahko-1-instance-no-history.js';
+const script = 'priceshift-1-instance-no-history.js';
 
 describe(`${script}: yksin`, () => {
   test('asettaa vain rakennusvakiot, ei omaa toimintaa', () => {
@@ -31,7 +36,7 @@ describe(`${script}: pääskriptin kanssa`, () => {
     const sim = boot({ script, inst: { mode: 0, m0: { c: 1 } } });
 
     //Testi käynnistyy version 3.x asetuksilla (porssi...), jotka skripti lukee ja tallentaa uusiin avaimiin
-    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssi', 'porssi-1', 'porssisahko', 'porssisahko-1']);
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssi', 'porssi-1', 'priceshift', 'priceshift-1']);
     assert.equal(sim.relays[0], true);
     assert.equal(sim.get('r=s&i=0').code, 200);
     assert.equal(sim.get('r=s&i=1').json.si, undefined, 'toista ohjausta ei ole');

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Aiemmin tunnetut ongelmat ja kehitysideat.
  *
  * Testit kuvaavat toivotun käyttäytymisen. Ne kirjoitettiin ensin todo-testeiksi,
@@ -184,7 +189,7 @@ describe('skriptin jumiutuminen tai pysähtyminen ja asetusten lataus (korjattu)
 
   test('virheellinen JSON KVS:ssä ei pysäytä skriptiä', () => {
     const sim = boot({ inst: { mode: 0, m0: { c: 1 } } });
-    sim.kvs.set('porssisahko-1', '{virheellinen');
+    sim.kvs.set('priceshift-1', '{virheellinen');
     sim.request('r=r&i=0');
     sim.settle(60000);
 
@@ -212,11 +217,11 @@ describe('skriptin jumiutuminen tai pysähtyminen ja asetusten lataus (korjattu)
     assert.equal(sim.rows(0).length, 24, 'hinnat haetaan oletusmaalla');
 
     //Ajon aikana rikkoutunut asetus: edelliset arvot jäävät voimaan
-    sim.kvs.set('porssisahko', "[1,'fi',10,0,0,['-','-','-']]");
+    sim.kvs.set('priceshift', "[1,'fi',10,0,0,['-','-','-']]");
     sim.get('r=r&i=0');
     sim.settle();
     assert.equal(sim.status(0).c.vat, 10);
-    sim.kvs.set('porssisahko', '[1, 2');
+    sim.kvs.set('priceshift', '[1, 2');
     sim.get('r=r&i=0');
     sim.settle();
     assertAlive(sim);
@@ -227,7 +232,7 @@ describe('skriptin jumiutuminen tai pysähtyminen ja asetusten lataus (korjattu)
     const sim = boot({ inst: { mode: 0, m0: { c: 1 } } });
     //Kelvollinen arvo on lista, jonka ensimmäinen arvo on muodon versio 1
     for (const value of ['5', 'null', "'teksti'", 'true', '{}', '[]', '[2,1,0,[0]]', "{'en':1}"]) {
-      sim.kvs.set('porssisahko-1', value);
+      sim.kvs.set('priceshift-1', value);
       sim.get('r=r&i=0');
       sim.settle();
       assertAlive(sim);
@@ -295,7 +300,7 @@ describe('skriptin jumiutuminen tai pysähtyminen ja asetusten lataus (korjattu)
     //(oletusasetukset poistetaan muistista ensimmäisen tarkistuksen jälkeen)
     const sim = boot({ inst: { mode: 0, m0: { c: 0 } } });
     //Listan lopusta puuttuvat arvot: käytössä, käsiohjaus, käsiohjaus päällä
-    sim.kvs.set('porssisahko-1', '[1,1,0,[1]]');
+    sim.kvs.set('priceshift-1', '[1,1,0,[1]]');
     sim.request('r=r&i=0');
     sim.settle(60000);
 
@@ -346,7 +351,7 @@ describe('skriptin jumiutuminen tai pysähtyminen ja asetusten lataus (korjattu)
   test('vajaat yleiset asetukset täydennetään edellisistä', () => {
     const sim = boot({ common: { vat: 10, day: 2, names: ['Varaaja', '-', '-'] }, inst: { mode: 0, m0: { c: 1 } } });
     //Listan lopusta puuttuvat siirtomaksut, nimet, määrä ja historian pituus
-    sim.kvs.set('porssisahko', "[1,'fi',20]");
+    sim.kvs.set('priceshift', "[1,'fi',20]");
     sim.get('r=r&i=0');
     sim.settle();
 
@@ -388,7 +393,7 @@ describe('muut havainnot (korjattu)', () => {
   test('1-instance-no-history: historia ei kasva rajatta', () => {
     const price = (e, d) => d.getHours() % 2;
     const sim = boot({
-      script: 'shelly-porssisahko-1-instance-no-history.js',
+      script: 'priceshift-1-instance-no-history.js',
       start: DAY_BEFORE, inst: { mode: 1, m1: { l: 0 } }, price
     });
     runDay(sim, DAY);
@@ -398,9 +403,9 @@ describe('muut havainnot (korjattu)', () => {
     assert.deepEqual(sim.history(0), []);
   });
 
-  test('ht-sensor-temp: yli 12 h vanhaa lämpötilaa ei käytetä', () => {
+  test('ht-sensor-temperature: yli 12 h vanhaa lämpötilaa ei käytetä', () => {
     const sim = boot({
-      script: 'shelly-porssisahko-ht-sensor-temp.js',
+      script: 'priceshift-ht-sensor-temperature.js',
       start: '2026-10-05T10:00:00', inst: { mode: 2, m2: { p: 24, c: 2 } }
     });
     sim.request('temp=-20', 'update-temp');
@@ -414,7 +419,7 @@ describe('muut havainnot (korjattu)', () => {
   test('open-meteo-api: lähtöä ohjataan, vaikka sääennustetta ei saada', () => {
     //net.other ei ole asetettu -> Open-Meteo vastaa 404
     const sim = boot({
-      script: 'shelly-porssisahko-open-meteo-api.js',
+      script: 'priceshift-open-meteo-api.js',
       inst: { mode: 0, m0: { c: 1 } }
     });
     sim.advance(5 * 60e3);
@@ -424,28 +429,30 @@ describe('muut havainnot (korjattu)', () => {
     assert.ok(sim.otherHttpLog.length <= 5, `ennustetta haettiin ${sim.otherHttpLog.length} kertaa 5 minuutissa`);
   });
 
-  test('open-meteo-api: ennuste haetaan uudelleen seuraavalla logiikan ajolla', () => {
+  //v11: uusi yritys 10 minuutin välein (ennen: seuraavalla logiikan ajolla, tuntitarkkuudella kerran tunnissa)
+  test('open-meteo-api: epäonnistunut ennusteen haku yritetään uudelleen 10 minuutin kuluttua', () => {
     const sim = boot({
-      script: 'shelly-porssisahko-open-meteo-api.js',
+      script: 'priceshift-open-meteo-api.js',
       start: '2026-10-05T10:10:00',
       inst: { mode: 2, m2: { p: 24, c: 2 } }
     });
+    sim.advance(30e3);
     assert.equal(sim.otherHttpLog.length, 1, 'yksi epäonnistunut haku käynnistyksessä');
     assert.equal(sim.evaluate('_.c.i[0].m2.c'), 2, 'käytetään asetettua tuntimäärää');
     assert.ok(sim.status(0).si.chkTs > 0, 'ohjaus on tehty');
 
-    //Samalla tunnilla ei haeta uudelleen
-    sim.advanceTo('2026-10-05T10:55:00');
+    //Ennen 10 minuuttia ei haeta uudelleen
+    sim.advanceTo('2026-10-05T10:19:30');
     assert.equal(sim.otherHttpLog.length, 1);
 
-    //Seuraavalla tunnilla haetaan uudelleen (edelleen katko)
-    sim.advanceTo('2026-10-05T11:05:00');
+    //10 minuutin kuluttua haetaan uudelleen (edelleen katko)
+    sim.advanceTo('2026-10-05T10:21:00');
     assert.equal(sim.otherHttpLog.length, 2);
     assertAlive(sim);
 
-    //Yhteys palaa -> seuraavalla tunnilla ennuste saadaan ja tuntimäärä muuttuu
+    //Yhteys palaa -> seuraavalla yrityksellä ennuste saadaan ja tuntimäärä muuttuu
     sim.net.other = () => ({ body: { daily: { temperature_2m_min: [-12], temperature_2m_max: [-4] } } });
-    sim.advanceTo('2026-10-05T12:05:00');
+    sim.advanceTo('2026-10-05T10:32:00');
     assert.equal(sim.otherHttpLog.length, 3);
     assert.equal(sim.evaluate('_.c.i[0].m2.c'), 7);
 
@@ -469,9 +476,9 @@ describe('muut havainnot (korjattu)', () => {
     assert.deepEqual(sim.evaluate('_.c.i[2].o'), [0]);
   });
 
-  test('ht-sensor-temp: alle 12 h vanhaa lämpötilaa käytetään', () => {
+  test('ht-sensor-temperature: alle 12 h vanhaa lämpötilaa käytetään', () => {
     const sim = boot({
-      script: 'shelly-porssisahko-ht-sensor-temp.js',
+      script: 'priceshift-ht-sensor-temperature.js',
       start: '2026-10-05T10:00:00', inst: { mode: 2, m2: { p: 24, c: 2 } }
     });
     sim.request('temp=-20', 'update-temp');
@@ -551,10 +558,10 @@ describe('virheelliset asetukset eivät kaada tai jumita skriptiä (korjattu)', 
   test('virheellinen asetus ajon aikana: aiemmat arvot jäävät voimaan', () => {
     const sim = boot({ start: '2026-10-06T10:01:00', inst: { mode: 2, m2: { p: 12, c: 3 }, o: [1] } });
     //Listassa jakson asetusten (m2) tilalla null ja lähtölistan tilalla luku
-    const list = JSON.parse(kvsSwap(sim.kvs.get('porssisahko-1')));
+    const list = JSON.parse(kvsSwap(sim.kvs.get('priceshift-1')));
     list[5] = null;
     list[8] = 7;
-    sim.kvs.set('porssisahko-1', kvsSwap(JSON.stringify(list)));
+    sim.kvs.set('priceshift-1', kvsSwap(JSON.stringify(list)));
     sim.get('r=r&i=0');
     sim.settle();
     alive(sim);
@@ -612,12 +619,12 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
   //Löytyi laitteella (laiteohjelmisto 2.0.1): Shelly sallii KVS-arvolle 253 tavua, mutta laskee jokaisen
   //merkin " kahtena. Asetusten nimillä JSON-tekstinä ohjauksen asetuksista mahtui vain 199 merkkiä, ja esimerkiksi
   //illan pakko-ohjaustunnin tallennus epäonnistui. Asetukset tallennetaan nyt arvojen listana ilman nimiä
-  //avaimiin porssisahko ja porssisahko-1... Version 3.x asetukset (porssi, porssi-1...) luetaan kerran eikä niihin kirjoiteta.
+  //avaimiin priceshift ja priceshift-1... Version 3.x asetukset (porssi, porssi-1...) luetaan kerran eikä niihin kirjoiteta.
   const FULL = 16777215;
   const V3 = { en: 1, mode: 2, m0: { c: 0 }, m1: { l: 0 }, m2: { p: 24, c: 3, l: -999, s: 0, m: 999, ps: 0, pe: 23, ps2: 0, pe2: 23, c2: 0 }, b: FULL, e: 1, o: [0, 1, 2, 3], f: FULL, fc: FULL, i: 0, m: 60, oc: 0 };
   const V3_COMMON = { g: 'fi', vat: 25.5, day: 1, night: 2, names: ['Varaaja', 'Lattia', '-'] };
   const OLD_KEYS = ['porssi', 'porssi-1', 'porssi-2', 'porssi-3'];
-  const NEW_KEYS = ['porssisahko', 'porssisahko-1', 'porssisahko-2', 'porssisahko-3'];
+  const NEW_KEYS = ['priceshift', 'priceshift-1', 'priceshift-2', 'priceshift-3'];
 
   /** Käynnistää skriptin annetulla KVS:n sisällöllä */
   function start(kvs, opts = {}) {
@@ -659,12 +666,12 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
 
   test('uusi asennus: asetukset tallennetaan listana uusiin avaimiin, vanhoja avaimia ei luoda', () => {
     const sim = start({});
-    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssisahko', 'porssisahko-1']);
-    assert.equal(sim.kvs.get('porssisahko'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22]");
-    assert.equal(sim.kvs.get('porssisahko-1'), '[1,0,0,[0],[0],[24,0,-999,0,999,0,23,0,23,0,0],0,0,[0],0,0,0,60,0,0]');
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1']);
+    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,4,127,null,null]");
+    assert.equal(sim.kvs.get('priceshift-1'), '[1,0,0,[0],[0],[24,0,-999,0,999,0,23,0,23,0,0],0,0,[0],0,0,0,60,0,0]');
     //Skriptin oma pakkaus vastaa testien toteutusta
-    assert.equal(sim.kvs.get('porssisahko-1'), kvsPack(0, sim.status(0).ci));
-    assert.equal(sim.kvs.get('porssisahko'), kvsPack(-1, sim.status(0).c));
+    assert.equal(sim.kvs.get('priceshift-1'), kvsPack(0, sim.status(0).ci));
+    assert.equal(sim.kvs.get('priceshift'), kvsPack(-1, sim.status(0).c));
   });
 
   test('päivitys versiosta 3.x: asetukset luetaan vanhoista avaimista, tallennetaan uusiin ja vanhat jäävät koskematta', () => {
@@ -676,7 +683,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
       assert.equal(sim.kvs.get(key), old[key], `${key} on ennallaan`);
     }
     assert.ok(NEW_KEYS.every(k => sim.kvs.get(k).startsWith('[1,')));
-    assert.deepEqual(sim.cfg(-1), Object.assign({}, V3_COMMON, { cnt: 3, hist: 24, tt: 0, ss: 1101, se: 331, ds: 7, de: 22 }));
+    assert.deepEqual(sim.cfg(-1), Object.assign({}, V3_COMMON, { cnt: 3, hist: 24, tt: 0, ss: 1101, se: 331, ds: 7, de: 22, th: 0, wd: 127, dw: null, nw: null }));
     assert.equal(sim.cfg(0).m0.c, 1);
     assert.equal(sim.cfg(0).m2.s2, 0, 'uusi asetus sai arvon');
     assert.equal(sim.cfg(0).q, 0);
@@ -690,7 +697,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
     const common = JSON.stringify(first.status(0).c);
     const inst = JSON.stringify(first.status(0).ci);
     const sim = start({ 'porssi': common, 'porssi-1': inst });
-    assert.ok(sim.kvs.has('porssisahko') && sim.kvs.has('porssisahko-1'));
+    assert.ok(sim.kvs.has('priceshift') && sim.kvs.has('priceshift-1'));
     assert.deepEqual(sim.cfg(0), JSON.parse(inst));
   });
 
@@ -704,21 +711,21 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
     const again = start(kvs);
     assert.equal(again.status(0).ci.m0.c, 1);
     assert.equal(again.kvs.get('porssi-1'), kvs['porssi-1']);
-    assert.equal(again.kvs.get('porssisahko-1'), kvs['porssisahko-1'], 'ehjiä asetuksia ei kirjoiteta uudelleen');
+    assert.equal(again.kvs.get('priceshift-1'), kvs['priceshift-1'], 'ehjiä asetuksia ei kirjoiteta uudelleen');
   });
 
   test('uudessa muodossa tallennetut asetukset luetaan käynnistyksessä, eikä vanhoja avaimia tarvita', () => {
-    const sim = start({ 'porssisahko': "[1,'fi',10,1,2,['Varaaja'],1,48]", 'porssisahko-1': "[1,1,2,[0],['avg'],[-2,2.5,-999,1,'avg',0,6,18,21,1,1],30,1,[0,1],8192,8192,0,45,1,2]" });
+    const sim = start({ 'priceshift': "[1,'fi',10,1,2,['Varaaja'],1,48]", 'priceshift-1': "[1,1,2,[0],['avg'],[-2,2.5,-999,1,'avg',0,6,18,21,1,1],30,1,[0,1],8192,8192,0,45,1,2]" });
     const st = sim.status(0);
-    assert.deepEqual(st.c, { g: 'fi', vat: 10, day: 1, night: 2, names: ['Varaaja'], cnt: 1, hist: 48, tt: 0, ss: 1101, se: 331, ds: 7, de: 22 });
+    assert.deepEqual(st.c, { g: 'fi', vat: 10, day: 1, night: 2, names: ['Varaaja'], cnt: 1, hist: 48, tt: 0, ss: 1101, se: 331, ds: 7, de: 22, th: 0, wd: 127, dw: null, nw: null });
     assert.deepEqual(st.ci, { en: 1, mode: 2, m0: { c: 0 }, m1: { l: 'avg' }, m2: { p: -2, c: 2.5, l: -999, s: 1, m: 'avg', ps: 0, pe: 6, ps2: 18, pe2: 21, c2: 1, s2: 1 }, b: 30, e: 1, o: [0, 1], f: 8192, fc: 8192, i: 0, m: 45, oc: 1, q: 2 });
-    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssisahko', 'porssisahko-1']);
-    assert.equal(sim.kvs.get('porssisahko-1'), "[1,1,2,[0],['avg'],[-2,2.5,-999,1,'avg',0,6,18,21,1,1],30,1,[0,1],8192,8192,0,45,1,2]", 'ehjiä asetuksia ei kirjoiteta uudelleen');
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1']);
+    assert.equal(sim.kvs.get('priceshift-1'), "[1,1,2,[0],['avg'],[-2,2.5,-999,1,'avg',0,6,18,21,1,1],30,1,[0,1],8192,8192,0,45,1,2]", 'ehjiä asetuksia ei kirjoiteta uudelleen');
   });
 
   test('listan lopusta puuttuvat arvot saavat oletusarvon ja täydennetty lista tallennetaan', () => {
     //Näin käy, kun myöhempi versio lisää asetuksen listan loppuun
-    const sim = start({ 'porssisahko': "[1,'fi',10,1,2,['A'],1]", 'porssisahko-1': '[1,1,0,[1],[0],[24,0,-999,0,999,0,23,0,23,0],0,0,[0],0,0,0,60,0]' });
+    const sim = start({ 'priceshift': "[1,'fi',10,1,2,['A'],1]", 'priceshift-1': '[1,1,0,[1],[0],[24,0,-999,0,999,0,23,0,23,0],0,0,[0],0,0,0,60,0]' });
     assert.equal(sim.status(0).c.hist, 24);
     assert.equal(sim.status(0).ci.q, 0);
     assert.equal(sim.status(0).ci.m2.s2, 0);
@@ -729,10 +736,10 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
 
   test('tuntematon muodon versio tai muu kuin lista: asetus ohitetaan eikä sitä ylikirjoiteta', () => {
     for (const value of ['[2,1,0,[1]]', '[]', '{}', '5', "{'en':1}", '[1,1,0,[1]'] ) {
-      const sim = start({ 'porssisahko': "[1,'fi',10,1,2,['A'],1,24]", 'porssisahko-1': value });
+      const sim = start({ 'priceshift': "[1,'fi',10,1,2,['A'],1,24]", 'priceshift-1': value });
       assert.equal(sim.status(0).ci.en, 0, `${value}: ohjaus on oletuksilla`);
-      assert.equal(sim.kvs.get('porssisahko-1'), value, `${value}: sisältöä ei ylikirjoiteta`);
-      assert.ok(sim.logLines().some(l => l.includes('invalid config porssisahko-1')), value);
+      assert.equal(sim.kvs.get('priceshift-1'), value, `${value}: sisältöä ei ylikirjoiteta`);
+      assert.ok(sim.logLines().some(l => l.includes('invalid config priceshift-1')), value);
     }
   });
 
@@ -740,22 +747,101 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
     const names = ['Vaja eli "Liiteri"', "Vaja eli 'Liiteri'", 'Keno\\viiva'];
     const first = start({ 'porssi': JSON.stringify({ g: 'fi', vat: 0, day: 0, night: 0, names }), 'porssi-1': JSON.stringify({ en: 1, mode: 0, m0: { c: 0 }, o: [0] }) });
     assert.deepEqual(first.status(0).c.names, names);
-    assert.equal(first.kvs.get('porssisahko'), "[1,'fi',0,0,0,['Vaja eli \\'Liiteri\\'','Vaja eli \"Liiteri\"','Keno\\\\viiva'],3,24,0,1101,331,7,22]");
+    assert.equal(first.kvs.get('priceshift'), "[1,'fi',0,0,0,['Vaja eli \\'Liiteri\\'','Vaja eli \"Liiteri\"','Keno\\\\viiva'],3,24,0,1101,331,7,22,0,127,null,null]");
 
-    const sim = start({ 'porssisahko': first.kvs.get('porssisahko'), 'porssisahko-1': first.kvs.get('porssisahko-1') });
+    const sim = start({ 'priceshift': first.kvs.get('priceshift'), 'priceshift-1': first.kvs.get('priceshift-1') });
     assert.deepEqual(sim.status(0).c.names, names);
   });
 
   test('päivitys versiosta 3.x täysillä pakko- ja varmuustunneilla ja neljällä lähdöllä onnistuu', () => {
     //Asetusten nimillä JSON-tekstinä täydennetyt asetukset olisivat laitteen laskemana 272 eivätkä tallentuisi
     const sim = start({ 'porssi': JSON.stringify(V3_COMMON), 'porssi-1': JSON.stringify(V3) });
-    const saved = sim.kvs.get('porssisahko-1');
+    const saved = sim.kvs.get('priceshift-1');
     assert.ok(kvsLength(saved) < 110, `pituus ${kvsLength(saved)}`);
     assert.ok(kvsLength(JSON.stringify(sim.cfg(0))) > 253, 'testi mittaa tapausta, joka ei mahdu nimillä');
     assert.equal(sim.cfg(0).f, FULL);
     assert.deepEqual(sim.cfg(0).o, [0, 1, 2, 3]);
     assert.equal(sim.status(0).si.configOK, 1);
     assert.ok(!sim.logLines().some(l => l.includes('failed to set config')), sim.logLines().join(' | '));
+  });
+
+  //v11: PriceShift - version 10 asetukset (porssisahko, porssisahko-1...) siirretään uusiin avaimiin: kelvollinen arvo -> vanha
+  //avain poistetaan heti ja asetukset tallennetaan uuteen avaimeen. Version 3.x avaimia vain luetaan
+  const V10_COMMON = "[1,'ee',24,4,3,['Varaaja','Lattia','-'],2,48,1,1101,331,7,22]";
+  const V10_INST = "[1,1,0,[1],[0],[24,0,-999,0,999,0,23,0,23,0,0],0,0,[0],0,0,0,60,0,0]";
+
+  test('v11: päivitys versiosta 10: asetukset siirretään uusiin avaimiin ja vanhat avaimet poistetaan', () => {
+    const sim = start({ 'porssisahko': V10_COMMON, 'porssisahko-1': V10_INST, 'porssisahko-2': V10_INST });
+
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1', 'priceshift-2']);
+    assert.equal(sim.cfg(-1).g, 'ee');
+    assert.deepEqual(sim.cfg(-1).names, ['Varaaja', 'Lattia', '-']);
+    assert.equal(sim.cfg(-1).cnt, 2);
+    assert.equal(sim.cfg(-1).th, 0, 'versiossa 10.0.0 ei ollut värimaailmaa: vihreä kuten ennen');
+    assert.equal(sim.cfg(0).m0.c, 1);
+    assert.equal(sim.relays[0], true);
+    assert.equal(sim.status(0).s.configOK, 1);
+    //Poisto ennen tallennusta (täysi KVS: poisto vapauttaa tilan)
+    for (const k of ['', '-1', '-2']) {
+      const log = sim.kvsLog;
+      assert.ok(log.indexOf('Delete porssisahko' + k) >= 0 && log.indexOf('Delete porssisahko' + k) < log.indexOf('Set priceshift' + k), log.join(', '));
+    }
+  });
+
+  test('v11: version 10 ja 3.x avaimet samassa laitteessa: version 10 asetukset käytetään, 3.x avaimet jäävät', () => {
+    const sim = start({ 'porssi': JSON.stringify(V3_COMMON), 'porssi-1': JSON.stringify(V3), 'porssisahko': V10_COMMON, 'porssisahko-1': V10_INST });
+
+    //Ohjauksia on kaksi (cnt 2): toiselle ei ole asetuksia missään -> oletukset
+    assert.deepEqual([...sim.kvs.keys()].sort(), ['porssi', 'porssi-1', 'priceshift', 'priceshift-1', 'priceshift-2']);
+    assert.equal(sim.kvs.get('porssi'), JSON.stringify(V3_COMMON));
+    assert.equal(sim.kvs.get('porssi-1'), JSON.stringify(V3));
+    assert.equal(sim.cfg(-1).g, 'ee');
+    assert.equal(sim.cfg(0).m0.c, 1);
+  });
+
+  test('v11: virheellinen version 10 asetus: oletukset tallennetaan uuteen avaimeen, vanhaa ei poisteta, siirtoa ei yritetä uudelleen', () => {
+    const sim = start({ 'porssisahko': V10_COMMON, 'porssisahko-1': '[1,1,0,[1]' });
+
+    assert.ok(sim.logLines().some(l => l.includes('invalid config porssisahko-1')), sim.logLines().join(' | '));
+    assert.equal(sim.kvs.get('porssisahko-1'), '[1,1,0,[1]', 'virheellinen arvo jää');
+    assert.ok(!sim.kvs.has('porssisahko'), 'kelvollinen yleinen asetus siirrettiin');
+    assert.equal(sim.cfg(0).en, 0, 'ohjaus oletuksilla');
+    assert.equal(sim.status(0).si.configOK, 1);
+
+    //Uudelleenkäynnistys: uudet avaimet ovat olemassa, joten vanhaa ei lueta
+    const again = start(Object.fromEntries(sim.kvs));
+    assert.ok(!again.kvsLog.some(l => l.startsWith('Delete')), again.kvsLog.join(', '));
+    assert.equal(again.kvs.get('porssisahko-1'), '[1,1,0,[1]');
+    assert.equal(again.cfg(0).en, 0);
+  });
+
+  test('v11: siirron jälkeen version 10 avaimia ei lueta, vaikka ne ilmestyisivät uudelleen (esim. paluu välillä versioon 10)', () => {
+    const sim = start({ 'porssisahko': V10_COMMON, 'porssisahko-1': V10_INST });
+    const kvs = Object.fromEntries(sim.kvs);
+    kvs['porssisahko-1'] = V10_INST.replace('[1,1,0,[1]', '[1,1,0,[0]');
+    const again = start(kvs);
+    assert.equal(again.cfg(0).m0.c, 1);
+    assert.equal(again.kvs.get('porssisahko-1'), kvs['porssisahko-1'], 'ei poisteta eikä muuteta');
+  });
+
+  test('v11: tallennusvirhe: lokissa avain, uusinta 10 s välein (ennen 500 ms), skripti jatkaa, kun tallennus onnistuu', () => {
+    const sim = createSim({ kvs: { 'porssi': JSON.stringify(V3_COMMON), 'porssi-1': JSON.stringify({ en: 1, mode: 0, m0: { c: 1 }, o: [0] }) } });
+    sim.kvsSetFail = true;
+    sim.advance(60e3);
+
+    const failed = sim.logLines().filter(l => l.includes('failed to set config'));
+    assert.ok(failed.length > 0 && failed.every(l => l.includes('failed to set config priceshift:')), failed.join(' | '));
+    //Uusinta tulee 10 s silmukan mukana: minuutissa noin 6 riviä (500 ms välein yli 100)
+    assert.ok(failed.length <= 8, `rivejä ${failed.length}`);
+    assert.equal(sim.status(0).s.configOK, 0);
+    assert.notEqual(sim.relays[0], true, 'ei ohjausta, kun asetuksia ei saada tallennettua');
+
+    sim.kvsSetFail = false;
+    sim.advance(30e3);
+    assertAlive(sim);
+    assert.equal(sim.status(0).s.configOK, 1);
+    assert.equal(sim.relays[0], true);
+    assert.ok(sim.kvs.has('priceshift') && sim.kvs.has('priceshift-1'));
   });
 
   test('pahin tapaus: kaikki kentät suurimmilla arvoilla on noin puolet rajasta', () => {
@@ -777,7 +863,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
     assert.equal(sim.cfg(0).m0.c, 1, 'tallennettu laitteen muistiin');
     assert.equal(sim.relays[0], true);
     assert.equal(sim.kvs.get('porssi-1'), before, 'version 3.x asetuksiin ei kosketa');
-    assert.equal(sim.kvs.get('porssisahko-1'), kvsPack(0, sim.status(0).ci));
+    assert.equal(sim.kvs.get('priceshift-1'), kvsPack(0, sim.status(0).ci));
   });
 
   test('rikkinäiset version 3.x asetukset päivityksessä: käytetään oletuksia, eikä vanhaa avainta ylikirjoiteta', () => {

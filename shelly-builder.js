@@ -1,13 +1,14 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  * 
  * This file is used for the build/minify process only.
  * NOTE: work-in-progress
@@ -146,6 +147,18 @@ const deleteScript = async (nameOrId, throwIfNotFound = false) => {
  * Starts script by given script name or id
  * @param {*} name name or id
  */
+/**
+ * v11: new - stops script by given id (also when it is not running)
+ */
+const stopScript = async (id) => {
+  log(`stopScript(): Stopping script with id ${id}`);
+  const res = await fetch(`${RPC_URL}/Script.Stop?id=${id}`);
+
+  if (res.status !== 200) {
+    throw new Error(`stopScript(): Failed to stop script with id ${id}: ${JSON.stringify(await res.json())}`)
+  }
+}
+
 const startScript = async (nameOrId) => {
   if (typeof nameOrId === 'string') {
     nameOrId = await getScriptId(nameOrId);
@@ -216,14 +229,166 @@ const uploadScript = async (name, id, filePath) => {
  * @param {*} filePath 
  * @param {*} distPath 
  */
+/**
+ * v11: version of the static files for the browser cache - a short hash of their contents (see staticVersion)
+ * Changes whenever any static file changes, also between releases
+ */
+let STATIC_VERSION = "";
+
+/**
+ * v11: folder of the name lists of the Shelly scripts: original name -> shortened name of the top level
+ * The tests read internal values of the build with the original names. Not in git (see .gitignore)
+ */
+const SCRIPT_NAMES = './dist/names';
+
+/**
+ * v11: names of the top level that are not shortened (see renameTop)
+ * Names that the add-ons and user scripts use (see README, Callable functions). Names defined by the add-ons
+ * (USER_CONFIG, INSTANCE_COUNT...) are not declared in the main script, so they are kept as they are
+ * E: not used, a built-in object of Espruino (the engine of the Shelly scripts). Not on the measured firmware
+ * (2.0.3, 2.2.0), but a later one could have it, and a shortened name E would hide it
+ */
+const TOP_RESERVED = ["_", "CNST", "loopRunning", "calcPrices", "E"];
+
+/**
+ * v11: shortens the names of the top level of a minified Shelly script (about 1.6 kB smaller, and less memory)
+ * A new name is only a name that is not used anywhere in the script: no local variable, parameter or other name has it.
+ * The Shelly script engine does not hoist var: the minifier can give a value to a local variable before its var statement,
+ * and on the device that value goes to the global variable of the same name. Before, that only made an unused global
+ * variable (for example n), but a shortened name of the top level could be the same and be overwritten (measured on
+ * Shelly Pro 2: a local h overwrote the function manualSaved). So UglifyJS can't shorten them (mangle.toplevel), as it
+ * gives a local variable the same name as a global one that the function does not use.
+ * The code does not change otherwise: printing the parsed code again gives the same code (see test/build-scope.test.js)
+ *
+ * @param {string} code minified script (names of the top level not shortened)
+ * @param {object} names filled with original name -> new name
+ */
+function renameTop(code, names) {
+  const ast = UglifyJS.parse(code);
+  ast.figure_out_scope();
+  const used = new Set(TOP_RESERVED.concat(("do if in for let new try var case else enum eval null this true void with break catch class const "
+    + "false super throw while yield delete export import public return static switch typeof default extends finally package private "
+    + "continue debugger function arguments interface protected implements instanceof NaN Infinity undefined").split(" ")));
+  ast.walk(new UglifyJS.TreeWalker(node => {
+    if (node instanceof UglifyJS.AST_Symbol && node.name) {
+      used.add(node.name);
+    }
+  }));
+
+  const first = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ$_";
+  const next = first + "0123456789";
+  let n = 0;
+  const fresh = () => {
+    for (;;) {
+      //a...z A...Z $ _, then two characters (aa, ab...), then three
+      let i = n++;
+      let name = "";
+      if (i < first.length) {
+        name = first[i];
+      } else if ((i -= first.length) < first.length * next.length) {
+        name = first[Math.floor(i / next.length)] + next[i % next.length];
+      } else {
+        i -= first.length * next.length;
+        name = first[Math.floor(i / next.length / next.length)] + next[Math.floor(i / next.length) % next.length] + next[i % next.length];
+      }
+      if (!used.has(name)) {
+        used.add(name);
+        return name;
+      }
+    }
+  };
+
+  //The most used names get the shortest new names
+  const defs = [];
+  ast.variables.each(def => {
+    if (!def.undeclared && !TOP_RESERVED.includes(def.name)) {
+      defs.push(def);
+    }
+  });
+  defs.sort((a, b) => (b.orig.length + b.references.length) - (a.orig.length + a.references.length) || (a.name < b.name ? -1 : 1));
+
+  for (const def of defs) {
+    const name = fresh();
+    names[def.name] = name;
+    def.orig.forEach(node => node.name = name);
+    def.references.forEach(node => node.name = name);
+  }
+  return ast.print_to_string({ comments: "some" });
+}
+
+/**
+ * v11: the Shelly script engine does not hoist var (see renameTop): a value given to a local variable before its var
+ * statement goes to a global variable, which then stays in memory (for example a Date object). The minifier can move
+ * a var statement after the first use of the variable (it joins var statements), so such variables are declared
+ * at the start of their function with an own statement without a value (var x;). Only these variables: moving all
+ * var statements (compress.hoist_vars) changed the code so much that calcPrices stopped with "Too much recursion" on Gen 2
+ *
+ * @param {string} code minified script
+ * @param {object} early filled with function of the top level -> count of variables declared at its start
+ *   (checked by test/build-scope.test.js: a new place needs a device test with a Gen 2 device)
+ */
+function declareEarly(code, early) {
+  const ast = UglifyJS.parse(code);
+  ast.figure_out_scope();
+  let count = 0;
+  const walker = new UglifyJS.TreeWalker(node => {
+    if (!(node instanceof UglifyJS.AST_Lambda)) {
+      return;
+    }
+    const vars = [];
+    node.variables.each(def => {
+      const decl = Math.min(...def.orig.map(o => o.start.pos));
+      if (!(def.orig[0] instanceof UglifyJS.AST_SymbolFunarg) && def.references.some(r => r.start.pos < decl)) {
+        vars.push(new UglifyJS.AST_VarDef({ name: new UglifyJS.AST_SymbolVar({ name: def.name }) }));
+      }
+    });
+    if (vars.length > 0) {
+      node.body.unshift(new UglifyJS.AST_Var({ definitions: vars }));
+      const top = walker.stack.find(s => s instanceof UglifyJS.AST_Defun) || node;
+      const name = top.name ? top.name.name : "?";
+      early[name] = (early[name] || 0) + vars.length;
+      count += vars.length;
+    }
+  });
+  ast.walk(walker);
+  return count > 0 ? ast.print_to_string({ comments: "some" }) : code;
+}
+
+/**
+ * v11: the static files are referred to with ?r=<file>&v=<version>, and the script allows the browser to keep them
+ * in its cache (the main page is never cached). A new version is a new address, so an old copy can't be used
+ * index.html is left out (it is not cached), and so is the local development file dev.local.js
+ */
+const staticVersion = async (files) => {
+  const hash = require('crypto').createHash('sha1');
+  //v11: also the build itself and the minifier version - they change the files too (otherwise a browser could keep an old
+  //copy, for example after a change of the minifier settings)
+  hash.update(await fs.readFile(__filename));
+  hash.update(require('uglify-js/package.json').version);
+  for (let file of files.sort()) {
+    if (file != 'index.html' && file != 'dev.local.js') {
+      hash.update(file);
+      hash.update(await fs.readFile(path.join('./src/statics', file)));
+    }
+  }
+  return hash.digest('hex').substring(0, 8);
+}
+
 const createDistFile = async (filePath, distPath, isShellyScript) => {
   log(`createDistFile(): Minifying script "${filePath}"...`);
   let data = (await fs.readFile(filePath)).toString();
 
+  if (!isShellyScript) {
+    //v11: version of the static files (see staticVersion)
+    data = data.replace(/__V__/g, STATIC_VERSION);
+  }
+
   if (isShellyScript) {
     let staticFileMatches = data.matchAll(/\#\[(.*)\]/gm);
     for (const staticFileMatch of staticFileMatches) {
-      data = data.replace(staticFileMatch[0], ((await fs.readFile(path.join('./dist/statics', staticFileMatch[1]))).toString()));
+      //v11: a function, so that $ patterns in the content are not special (see after-build.js)
+      const content = (await fs.readFile(path.join('./dist/statics', staticFileMatch[1]))).toString();
+      data = data.replace(staticFileMatch[0], () => content);
     }
   }
 
@@ -257,7 +422,8 @@ const createDistFile = async (filePath, distPath, isShellyScript) => {
         comments: "some" //leaving @license comment
       },
       mangle: {
-        toplevel: false, //if mangling toplevel, we get some rrors
+        //Names of the top level are not shortened here (v11: for a Shelly script they are shortened after this, see renameTop)
+        toplevel: false,
         reserved: [
           //Some issues atm. with global constants -> setting so that names will not be mangled
           "CNST",
@@ -269,7 +435,10 @@ const createDistFile = async (filePath, distPath, isShellyScript) => {
           'DBG',
           'me'
         ],
-        unsafe: true
+        unsafe: true,
+        //v11: browser files: let and const are not changed to var. All files of the page share the global scope, so a
+        //var at the top level of one file (a block) could clash with a name of another file (for example d in index.html)
+        varify: isShellyScript
       },
     });
 
@@ -282,7 +451,17 @@ const createDistFile = async (filePath, distPath, isShellyScript) => {
     outputBuffer = minified.code;
     
     if (isShellyScript) {
-      outputBuffer += "\n//end";
+      //v11: names of the top level shortened (see renameTop)
+      const names = {};
+      const early = {};
+      outputBuffer = renameTop(declareEarly(outputBuffer, early), names) + "\n//end";
+
+      //v11: original and shortened names of the top level for the tests of the build (see test/sim/shelly-sim.js)
+      //Not uploaded to the device: upload() takes only the files directly in ./dist (the main script)
+      await fs.mkdir(SCRIPT_NAMES, { recursive: true });
+      await fs.writeFile(path.join(SCRIPT_NAMES, path.basename(distPath, '.js') + '.names.json'), JSON.stringify(names, null, 1));
+      //v11: variables declared at the start of their function (see declareEarly)
+      await fs.writeFile(path.join(SCRIPT_NAMES, path.basename(distPath, '.js') + '.early.json'), JSON.stringify(early, null, 1));
     }
 
     if (GZIP && !isShellyScript) {
@@ -350,6 +529,8 @@ const createDistFile = async (filePath, distPath, isShellyScript) => {
 /**
  * Uploads script file/s() from ./dist to the Shelly
  * Orders by name
+ * v11: without files only the main script (the files directly in ./dist), others with their path in ./dist
+ * (for example addons/priceshift-addon-temperature.js) - the name of the script is the name of the file
  */
 const upload = async (files = []) => {
   if (!files || files.length === 0) {
@@ -363,10 +544,19 @@ const upload = async (files = []) => {
     if (!fileInfo.isFile()) {
       continue;
     }
-    await deleteScript(file);
-    await createScript(file);
-    const id = await getScriptId(file);
-    await uploadScript(file, id, distPath);
+    //v11: an existing script is overwritten (the first chunk replaces the code), not deleted and created again:
+    //the id (and the address /script/<id>/) stays the same, and deleting a script crashes the device if it has
+    //virtual components (Shelly firmware 2.0.1 - 2.0.3, see test/README.md)
+    const name = path.basename(file);
+    let id = null;
+    try {
+      id = await getScriptId(name);
+      await stopScript(id);
+    } catch (err) {
+      await createScript(name);
+      id = await getScriptId(name);
+    }
+    await uploadScript(name, id, distPath);
     await setScriptEnable(id, true);
     await startScript(id);
   }
@@ -385,6 +575,8 @@ const build = async (files = []) => {
 
   //Static files (build all)
   let staticFiles = await fs.readdir('./src/statics', { recursive: false });
+  STATIC_VERSION = await staticVersion(staticFiles);
+  log(`Version of the static files: ${STATIC_VERSION}`);
 
   for (let file of staticFiles.sort()) {
     const filePath = path.join('./src/statics', file);

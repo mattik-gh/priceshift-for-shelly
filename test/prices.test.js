@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Hintojen haun ja jäsennyksen testit
  */
 const { test, describe } = require('node:test');
@@ -656,6 +661,24 @@ describe('virhetilanteet', () => {
     assert.equal(sim.status(0).s.errTot, 999999);
   });
 
+  test('v11: ensimmäiset 1-2 epäonnistunutta hakua: lähtöön ei kosketa, varmuustunnit vasta kolmannen jälkeen', () => {
+    //Varmuustunnit kaikki tunnit: jos ne otettaisiin käyttöön heti, lähtö menisi päälle ensimmäisen virheen jälkeen
+    const sim = boot({ start: '2026-10-05T10:00:00', settle: false, common: { cnt: 1 }, inst: { en: 1, mode: 2, b: 16777215 } });
+    sim.net.mode = 'error';
+    //Yksi ohjaus (uuden asennuksen oletus): logiikka ajetaan jo nopeiden uusintojen välissä (asetukset luetaan, kun haku odottaa)
+    let errCnt = 0;
+    for (let i = 0; i < 30 && !sim.logLines().some(l => l.includes('waiting for the prices (#1)')); i++) {
+      sim.advance(1e3);
+      errCnt = sim.status(0).s.errCnt;
+    }
+    assert.ok(errCnt >= 1 && errCnt < 3, `errCnt ${errCnt}: ` + sim.logLines().join(' | '));
+    assert.notEqual(sim.relays[0], true, 'lähtöön ei kosketa');
+    sim.advance(60e3);
+    assert.equal(sim.status(0).s.errCnt, 3);
+    assert.equal(sim.relays[0], true, 'varmuustunnit kolmannen virheen jälkeen');
+    assert.equal(sim.status(0).si.st, 7);
+  });
+
   test('uusintayritykset: 3 yritystä, 2 min tauot, sitten 10 min tauot', () => {
     const sim = boot({ start: '2026-10-05T10:00:00', settle: false });
     sim.net.mode = 'error';
@@ -672,10 +695,10 @@ describe('virhetilanteet', () => {
     const times = sim.httpLog.map(h => (h.t - t0) / 1000);
     assert.equal(times.length, 8, `yrityksiä ${times.length}: ${times.join(', ')}`);
     const gaps = times.slice(1).map((t, i) => t - times[i]);
-    //Virheen aika on sekunnin tarkkuudella, joten väli voi olla hieman alle 5 s
+    //Virheen aika on sekunnin tarkkuudella, joten väli voi olla hieman alle 5 s (ja hieman alle 2 tai 10 min)
     assert.ok(gaps[0] >= 4 && gaps[0] < 12 && gaps[1] >= 4 && gaps[1] < 12, `nopeat yritykset noin 5 s välein: ${gaps}`);
-    for (const g of gaps.slice(2, 5)) assert.ok(g >= 120 && g < 135, `2 min tauko: ${g}`);
-    for (const g of gaps.slice(5)) assert.ok(g >= 600 && g < 615, `10 min tauko: ${g}`);
+    for (const g of gaps.slice(2, 5)) assert.ok(g >= 119 && g < 135, `2 min tauko: ${g}`);
+    for (const g of gaps.slice(5)) assert.ok(g >= 599 && g < 615, `10 min tauko: ${g}`);
     assert.equal(sim.status(0).s.errCnt, 8);
 
     //Tauon aikana ei haeta: juuri ennen seuraavaa yritystä
@@ -989,13 +1012,13 @@ describe('siirtotuote: aikasiirto ja kausisiirto (v10)', () => {
   });
 
   test('aiemmin tallennetuista asetuksista puuttuvat arvot saavat oletukset (sama toiminta kuin ennen)', () => {
-    const sim = boot({ start: '2026-11-08T10:00:00', price: () => 10, kvs: { porssisahko: "[1,'fi',0,3,1,['-'],1,24]" } });
+    const sim = boot({ start: '2026-11-08T10:00:00', price: () => 10, kvs: { priceshift: "[1,'fi',0,3,1,['-'],1,24]" } });
     assertAlive(sim);
     const c = sim.status(0).c;
     assert.deepEqual([c.tt, c.ss, c.se, c.ds, c.de], [0, 1101, 331, 7, 22]);
     const p = sim.rows(0);
     assert.deepEqual([p[6][1], p[7][1], p[22][1]], [11, 13, 11], 'sunnuntaina päivämaksu kuten ennen');
-    assert.equal(sim.kvs.get('porssisahko'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22]", 'täydennetty lista tallennettu');
+    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,127,null,null]", 'täydennetty lista tallennettu');
   });
 
   test('kausisiirto vaikuttaa ohjaukseen: hintaraja talven arkipäivänä ja sunnuntaina', () => {
@@ -1007,6 +1030,214 @@ describe('siirtotuote: aikasiirto ja kausisiirto (v10)', () => {
     };
     assert.equal(at('2026-11-03'), false, 'tiistai');
     assert.equal(at('2026-11-08'), true, 'sunnuntai');
+  });
+});
+
+describe('päivämaksun viikonpäivät (v11)', () => {
+  //Hinta 10 c/kWh ilman veroa, päivämaksu 3 ja yömaksu 1 -> 13 = päivämaksu, 11 = yömaksu
+  //wd: bitti 0 = sunnuntai, 1 = maanantai... 6 = lauantai (kuten Date.getDay())
+  const fees = (date, common = {}) => {
+    const sim = boot({ start: `${date}T10:00:00`, price: () => 10, common: Object.assign({ vat: 0, day: 3, night: 1 }, common) });
+    assertAlive(sim);
+    return sim.rows(0).map(r => Math.round(r[1] * 100) / 100);
+  };
+  const noon = (date, common) => fees(date, common)[12];
+  const MA_PE = 62;
+
+  test('aikasiirto ma-pe (Baltia, Norja): päivämaksu arkipäivinä päivätunteina, viikonloppu yömaksulla koko päivän', () => {
+    const p = fees('2026-11-06', { wd: MA_PE, ds: 6, de: 22 });
+    assert.deepEqual([p[5], p[6], p[21], p[22]], [11, 13, 13, 11], 'perjantai');
+    assert.ok(fees('2026-11-07', { wd: MA_PE }).every(v => v == 11), 'lauantai');
+    assert.ok(fees('2026-11-08', { wd: MA_PE }).every(v => v == 11), 'sunnuntai');
+    assert.equal(noon('2026-11-09', { wd: MA_PE }), 13, 'maanantai');
+    //Kesälläkin (ei kautta)
+    assert.equal(noon('2026-07-07', { wd: MA_PE }), 13, 'kesän tiistai');
+    assert.equal(noon('2026-07-11', { wd: MA_PE }), 11, 'kesän lauantai');
+  });
+
+  test('kausisiirto ma-pe (Ruotsi): päivämaksu vain kaudella arkipäivinä', () => {
+    const SE = { tt: 1, wd: MA_PE, ss: 1101, se: 331, ds: 6, de: 22 };
+    const p = fees('2026-11-03', SE);
+    assert.deepEqual([p[5], p[6], p[21], p[22]], [11, 13, 13, 11], 'talven tiistai');
+    assert.ok(fees('2026-11-07', SE).every(v => v == 11), 'talven lauantai');
+    assert.ok(fees('2026-11-08', SE).every(v => v == 11), 'talven sunnuntai');
+    assert.ok(fees('2026-10-06', SE).every(v => v == 11), 'tiistai kauden ulkopuolella');
+    assert.equal(noon('2027-01-01', SE), 13, 'perjantai 1.1. vuodenvaihteen jälkeen (pyhäpäiviä ei huomioida)');
+    assert.equal(noon('2027-01-02', SE), 11, 'lauantai 2.1.');
+  });
+
+  test('vapaat päivät: vain valitut päivät, myös sunnuntai (bitti 0)', () => {
+    const wd = 1 + 8;
+    assert.equal(noon('2026-11-08', { wd }), 13, 'sunnuntai');
+    assert.equal(noon('2026-11-04', { wd }), 13, 'keskiviikko');
+    assert.equal(noon('2026-11-03', { wd }), 11, 'tiistai');
+    assert.equal(noon('2026-11-07', { wd }), 11, 'lauantai');
+  });
+
+  test('ei yhtään päivää: yömaksu koko viikon', () => {
+    for (const d of ['2026-11-03', '2026-11-07', '2026-11-08']) {
+      assert.ok(fees(d, { wd: 0 }).every(v => v == 11), d);
+    }
+  });
+
+  test('bitti 7 (talviajan tunnit) ei vaikuta päiviin, ja arvo säilyy', () => {
+    const sim = boot({ start: '2026-11-07T10:00:00', price: () => 10, common: { vat: 0, day: 3, night: 1, wd: 128 + MA_PE } });
+    assertAlive(sim);
+    assert.equal(sim.rows(0)[12][1], 11, 'lauantai');
+    assert.equal(sim.cfg(-1).wd, 128 + MA_PE);
+  });
+
+  test('aiemmat asetukset ilman viikonpäiviä: kausisiirto ma-la ja aikasiirto joka päivä kuten ennen, ja täydennetty lista tallennetaan', () => {
+    const v10 = (tt) => boot({ start: '2026-11-08T10:00:00', price: () => 10, kvs: { priceshift: `[1,'fi',0,3,1,['-'],1,24,${tt},1101,331,7,22,0]` } });
+    const kausi = v10(1);
+    assertAlive(kausi);
+    assert.equal(kausi.status(0).c.wd, 126);
+    assert.equal(kausi.rows(0)[12][1], 11, 'sunnuntai yöaikaa');
+    assert.equal(kausi.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,1,1101,331,7,22,0,126,null,null]");
+    const aika = v10(0);
+    assert.equal(aika.status(0).c.wd, 127);
+    assert.equal(aika.rows(0)[12][1], 13, 'sunnuntaina päivämaksu');
+    assert.equal(aika.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,127,null,null]");
+    //Kausisiirron lauantai on edelleen arkipäivä
+    assert.equal(noon('2026-11-07', { tt: 1 }), 13, 'lauantai');
+  });
+
+  test('virheellinen arvo saa siirtotuotteen mukaisen oletuksen, ja korjattu arvo tallennetaan', () => {
+    for (const [wd, tt, want] of [[256, 0, 127], [-1, 1, 126], [1.5, 0, 127], ['62', 1, 126], [null, 0, 127], [62, 0, 62], [0, 1, 0], [255, 1, 255]]) {
+      const sim = boot({ start: '2026-11-03T10:00:00', price: () => 10, common: { tt, wd } });
+      assertAlive(sim);
+      assert.equal(sim.status(0).c.wd, want, `wd ${JSON.stringify(wd)}, tt ${tt}`);
+      assert.equal(sim.cfg(-1).wd, want);
+    }
+  });
+
+  test('viikonpäivä tulee päivän keskeltä: talviaikaan siirtymisen sunnuntai (25 h) ja kesäaikaan siirtymisen sunnuntai (23 h)', () => {
+    //Sunnuntait 25.10.2026 ja 28.3.2027 - ma-pe: koko päivä yömaksulla, maanantai päivämaksulla
+    for (const d of ['2026-10-25', '2027-03-28']) {
+      assert.ok(fees(d, { wd: MA_PE }).every(v => v == 11), d);
+    }
+    for (const d of ['2026-10-26', '2027-03-29']) {
+      const p = fees(d, { wd: MA_PE });
+      assert.deepEqual([p[6], p[7], p[21], p[22]], [11, 13, 13, 11], d);
+    }
+    //Vain sunnuntai: koko siirtopäivä päivätunteina päivämaksulla
+    const p = fees('2026-10-25', { wd: 1 });
+    assert.equal(p.filter(v => v == 13).length, 15, 'talviaikaan siirtyminen: päivätunnit 07-22');
+  });
+});
+
+describe('muiden päivien omat maksut dw ja nw (v11)', () => {
+  //Hinta 10 c/kWh ilman veroa: päivämaksu 3 -> 13, yömaksu 1 -> 11, muiden päivien päivä 2 -> 12 ja yö 0.5 -> 10.5
+  const fees = (date, common = {}) => {
+    const sim = boot({ start: `${date}T10:00:00`, price: () => 10, common: Object.assign({ vat: 0, day: 3, night: 1 }, common) });
+    assertAlive(sim);
+    return sim.rows(0).map(r => Math.round(r[1] * 100) / 100);
+  };
+  const W = { wd: 62, ds: 7, de: 22, dw: 2, nw: 0.5 };
+
+  test('muut päivät (ei maskissa): omat maksut samoina tunteina, arkipäivät ennallaan', () => {
+    const sat = fees('2026-11-07', W);
+    assert.deepEqual([sat[6], sat[7], sat[21], sat[22]], [10.5, 12, 12, 10.5], 'lauantai');
+    const sun = fees('2026-11-08', W);
+    assert.deepEqual([sun[0], sun[12], sun[23]], [10.5, 12, 10.5], 'sunnuntai');
+    const fri = fees('2026-11-06', W);
+    assert.deepEqual([fri[6], fri[7], fri[21], fri[22]], [11, 13, 13, 11], 'perjantai');
+  });
+
+  test('ilman maksuja (null) kuten ennen: muut päivät yömaksulla koko päivän', () => {
+    assert.ok(fees('2026-11-07', { wd: 62 }).every(v => v == 11));
+    assert.ok(fees('2026-11-07', { wd: 62, dw: null, nw: null }).every(v => v == 11));
+  });
+
+  test('kausi koskee myös muita päiviä: kauden ulkopuolella muiden päivien yömaksu koko päivän', () => {
+    const k = Object.assign({ tt: 1, ss: 1101, se: 331 }, W);
+    const sat = fees('2026-11-07', k);
+    assert.deepEqual([sat[6], sat[12], sat[22]], [10.5, 12, 10.5], 'talven lauantai');
+    assert.ok(fees('2026-10-10', k).every(v => v == 10.5), 'kesän lauantai');
+    assert.ok(fees('2026-10-06', k).every(v => v == 11), 'kesän tiistai: yömaksu');
+  });
+
+  test('joka päivä maskissa (127): muiden päivien maksuilla ei vaikutusta', () => {
+    const p = fees('2026-11-07', { wd: 127, dw: 2, nw: 0.5 });
+    assert.deepEqual([p[6], p[12]], [11, 13]);
+  });
+
+  test('talviajan tunnit ja kellonsiirtopäivä koskevat myös muita päiviä', () => {
+    const p = fees('2026-10-25', { wd: 62 + 128, ds: 1, de: 23, dw: 2, nw: 0.5 });
+    //Sunnuntai 25.10.2026 (25 tuntia): talviajan 01-23 -> rivit 2-23 muiden päivien päivämaksulla
+    assert.deepEqual(p.map((v, i) => v == 12 ? i : -1).filter(i => i >= 0), Array.from({ length: 22 }, (_, i) => i + 2));
+  });
+
+  test('virheelliset arvot: molemmat pois käytöstä (null), korjatut asetukset tallennetaan', () => {
+    for (const [dw, nw] of [[2, null], [null, 1], ['2', 1], [2, '1'], [true, 1]]) {
+      const sim = boot({ start: '2026-11-07T10:00:00', price: () => 10, common: { vat: 0, day: 3, night: 1, wd: 62, dw, nw } });
+      assertAlive(sim);
+      assert.deepEqual([sim.cfg(-1).dw, sim.cfg(-1).nw], [null, null], JSON.stringify([dw, nw]));
+      assert.ok(sim.rows(0).every(r => r[1] == 11));
+    }
+    const ok = boot({ start: '2026-11-07T10:00:00', common: { dw: 0, nw: -1.5 } });
+    assert.deepEqual([ok.cfg(-1).dw, ok.cfg(-1).nw], [0, -1.5], 'nolla ja negatiivinen kelpaavat');
+  });
+
+  test('aiemmat asetukset ilman maksuja: täydennetään arvoilla null, toiminta ennallaan', () => {
+    const sim = boot({ start: '2026-11-07T10:00:00', price: () => 10, kvs: { priceshift: "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,62]" } });
+    assertAlive(sim);
+    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,62,null,null]");
+    assert.ok(sim.rows(0).every(r => r[1] == 11), 'lauantai yömaksulla');
+  });
+});
+
+describe('päivämaksun tunnit talviajan mukaan (v11, wd:n bitti 7)', () => {
+  //Hinta 10 c/kWh ilman veroa, päivämaksu 3 ja yömaksu 1 -> 13 = päivämaksu, 11 = yömaksu
+  //Päivämaksun tunnit (ds, de) ovat talviaikaa: kesäaikana kellossa tuntia myöhemmin (esim. 07-23 -> 08-24)
+  const fees = (date, common = {}) => {
+    const sim = boot({ start: `${date}T10:00:00`, price: () => 10, common: Object.assign({ vat: 0, day: 3, night: 1 }, common) });
+    assertAlive(sim);
+    return sim.rows(0).map(r => Math.round(r[1] * 100) / 100);
+  };
+  /** Rivit, joilla on päivämaksu */
+  const dayRows = (p) => p.map((v, i) => v == 13 ? i : -1).filter(i => i >= 0);
+  const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const TALVI = 62 + 128;
+
+  test('arkipäivät 07-23 talviajan mukaan: talvella 07-23, kesällä 08-24', () => {
+    assert.deepEqual(dayRows(fees('2026-11-03', { wd: TALVI, ds: 7, de: 23 })), range(7, 22), 'talven tiistai');
+    assert.deepEqual(dayRows(fees('2026-07-07', { wd: TALVI, ds: 7, de: 23 })), range(8, 23), 'kesän tiistai');
+    assert.deepEqual(dayRows(fees('2026-07-11', { wd: TALVI, ds: 7, de: 23 })), [], 'kesän lauantai');
+    //Ilman bittiä 7 kellonajat ovat samat koko vuoden
+    assert.deepEqual(dayRows(fees('2026-07-07', { wd: 62, ds: 7, de: 23 })), range(7, 22), 'kesän tiistai ilman bittiä 7');
+  });
+
+  test('kesäaika EU:n säännön mukaan: maaliskuun viimeisestä sunnuntaista lokakuun viimeiseen sunnuntaihin', () => {
+    const first = (d) => dayRows(fees(d, { wd: 255, ds: 7, de: 23 }))[0];
+    assert.equal(first('2027-03-01'), 7, '1.3. talviaika');
+    assert.equal(first('2027-03-27'), 7, 'la 27.3. talviaika');
+    assert.equal(first('2027-03-29'), 8, 'ma 29.3. kesäaika');
+    assert.equal(first('2026-04-01'), 8, '1.4.');
+    assert.equal(first('2026-09-30'), 8, '30.9.');
+    assert.equal(first('2026-10-01'), 8, '1.10.');
+    assert.equal(first('2026-10-24'), 8, 'la 24.10. kesäaika');
+    assert.equal(first('2026-10-26'), 7, 'ma 26.10. talviaika');
+    assert.equal(first('2026-12-31'), 7, '31.12.');
+  });
+
+  test('kellonsiirtopäivät: tunnit ennen siirtoa ja sen jälkeen eri ajassa', () => {
+    //Talviaikaan siirtyminen 25.10.2026 (25 tuntia): rivit 0-3 kesäaikaa (00-03), rivistä 4 talviaikaa (03-23).
+    //Talviajan tunnit 01-23: kesäajan kello 02 on talviajan 01 -> päivämaksu riveillä 2-23 (ilman bittiä 7 riveillä 1-23)
+    assert.deepEqual(dayRows(fees('2026-10-25', { wd: 255, ds: 1, de: 23 })), range(2, 23), 'talviaikaan siirtyminen');
+    assert.deepEqual(dayRows(fees('2026-10-25', { wd: 127, ds: 1, de: 23 })), range(1, 23), 'ilman bittiä 7');
+    //Kesäaikaan siirtyminen 28.3.2027 (23 tuntia): rivit 0-2 talviaikaa (00-02), rivistä 3 kesäaikaa (04-23).
+    //Talviajan tunnit 07-23 ovat kesäajan 08-24 -> rivit 7-22 (ilman bittiä 7 kello 07-22 -> rivit 6-21)
+    assert.deepEqual(dayRows(fees('2027-03-28', { wd: 255, ds: 7, de: 23 })), range(7, 22), 'kesäaikaan siirtyminen');
+    assert.deepEqual(dayRows(fees('2027-03-28', { wd: 127, ds: 7, de: 23 })), range(6, 21), 'ilman bittiä 7');
+    //Tunnit ennen siirtoa: kesäaikaan siirtymisen yö on talviaikaa (ei siirtoa), talviaikaan siirtymisen yö kesäaikaa
+    assert.deepEqual(dayRows(fees('2027-03-28', { wd: 255, ds: 1, de: 3 })), [1, 2], 'talviajan 01-03 ennen kesäaikaa');
+  });
+
+  test('kausisiirto ja talviajan tunnit yhdessä', () => {
+    const k = { tt: 1, wd: TALVI, ss: 301, se: 1031, ds: 7, de: 23 };
+    assert.deepEqual(dayRows(fees('2026-07-07', k)), range(8, 23), 'kesän tiistai kaudella');
+    assert.deepEqual(dayRows(fees('2026-11-03', k)), [], 'kauden ulkopuolella');
   });
 });
 
@@ -1146,5 +1377,222 @@ describe('hintahaun vastauksen koko ja muistihuippu (v10)', () => {
     assert.ok(s.errTot >= 1);
     assert.equal(s.fB, body.length);
     assert.equal(s.fPk, 0);
+  });
+});
+
+describe('hintahaun pyyntö (v11)', () => {
+  test('haku tehdään HTTP.Request-kutsulla (GET) ja Accept-otsakkeella */*', () => {
+    const sim = boot({ start: '2026-10-05T18:00:00' });
+    assert.equal(sim.fetchCount(), 2);
+    for (const e of sim.httpLog) {
+      assert.equal(e.method, 'GET');
+      assert.equal(JSON.stringify(e.headers), JSON.stringify({ Accept: '*/*' }));
+      assert.match(e.url, /^https:\/\/dashboard\.elering\.ee\/api\/nps\/price\/csv\?fields=fi&start=/);
+    }
+    assert.equal(sim.rows(1).length, 24);
+  });
+
+  test('pyyntöolio vapautetaan heti kutsun jälkeen', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'priceshift.js'), 'utf8');
+    const call = src.indexOf('Shelly.call("HTTP.Request", req,');
+    assert.ok(call > 0);
+    //Vastauskäsittelijän jälkeen (ennen catch-lohkoa) req = null
+    const after = src.substring(call, src.indexOf('} catch (err) {\n    log("getting prices failed', call));
+    assert.match(after, /\}\);\s*\n(\s*\/\/[^\n]*\n)*\s*req = null;\s*$/);
+  });
+});
+
+describe('hintalähde ja oma proxy (v11)', () => {
+  const EXT = 'priceshift-ext';
+  const PROXY = 'http://192.168.1.50/prices';
+  const ext = (u) => ({ [EXT]: `[1,'${u}']` });
+  const day = (sim) => sim.advanceTo('2026-10-06T18:00:00');
+
+  test('Eleringille haetaan vain maat fi, ee, lv ja lt', () => {
+    for (const g of ['fi', 'ee', 'lv', 'lt']) {
+      const sim = boot({ start: '2026-10-05T10:00:00', common: { g } });
+      assert.equal(sim.fetchCount(), 1, g);
+      assert.match(sim.httpLog[0].url, new RegExp(`^https://dashboard\\.elering\\.ee/api/nps/price/csv\\?fields=${g}&start=`));
+      assert.equal(sim.status(0).s.pe, 0);
+    }
+  });
+
+  test('tuntematon maa: ei yhtään pyyntöä, ei virhelaskuria, tilassa pe = 1 ja ohjaus toimii varmuustunneilla', () => {
+    for (const g of ['se', '', 'FI', 'fi&x=1', 'px&fields=fi']) {
+      const sim = boot({ start: '2026-10-05T10:00:00', common: { g }, inst: { b: 1 << 14 } });
+      day(sim);
+      assertAlive(sim);
+      assert.equal(sim.fetchCount(), 0, `maa "${g}"`);
+      assert.equal(sim.otherHttpLog.length, 0, `maa "${g}"`);
+      const st = sim.status(0);
+      assert.equal(st.s.pe, 1);
+      assert.equal(st.s.errTot, 0);
+      assert.equal(sim.rows(0).length, 0);
+    }
+  });
+
+  test('oma proxy: haku osoitteeseen + fields=px&f=p, ei Eleringille', () => {
+    const sim = boot({ start: '2026-10-05T18:00:00', common: { g: 'px' }, kvs: ext(PROXY) });
+    assert.equal(sim.fetchCount(), 2);
+    assert.equal(sim.httpLog[0].url, `${PROXY}?fields=px&f=p&start=2026-10-05T00:00:00%2b03:00&end=2026-10-05T23:59:59%2b03:00`);
+    assert.ok(sim.httpLog.every(e => e.url.startsWith(PROXY + '?')));
+    assert.equal(sim.rows(0).length, 24);
+    assert.equal(sim.rows(1).length, 24);
+    assert.equal(sim.status(0).s.pe, 0);
+  });
+
+  test('oma proxy: osoitteessa saa olla kysely (?), jolloin parametrit lisätään &-merkillä', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00', common: { g: 'px' }, kvs: ext('https://proxy.local:8080/p?area=SE3') });
+    assert.match(sim.httpLog[0].url, /^https:\/\/proxy\.local:8080\/p\?area=SE3&fields=px&f=p&start=/);
+    assert.equal(sim.rows(0).length, 24);
+  });
+
+  test('oma proxy: puuttuva tai kelpaamaton osoite -> ei pyyntöjä, pe = 1', () => {
+    const bad = [null, '', 'ftp://x/y', 'http//x', 'http://a b', 'http://x/#a', 'http://x/\tb', 'http://x/ä', 'http://x/' + 'a'.repeat(56), 'javascript:alert(1)'];
+    for (const u of bad) {
+      const sim = boot({ start: '2026-10-05T10:00:00', common: { g: 'px' }, kvs: u === null ? {} : ext(u) });
+      day(sim);
+      assertAlive(sim);
+      assert.equal(sim.fetchCount() + sim.otherHttpLog.length, 0, `osoite ${JSON.stringify(u)}`);
+      assert.equal(sim.status(0).s.pe, 1);
+    }
+    //64 merkkiä kelpaa
+    const sim = boot({ start: '2026-10-05T10:00:00', common: { g: 'px' }, kvs: ext('http://x/' + 'a'.repeat(55)) });
+    assert.equal(sim.fetchCount(), 1);
+  });
+
+  test('oma proxy: kelpaamaton priceshift-ext-arvo ei kaada skriptiä', () => {
+    for (const v of ['x', '[2,\'http://x/p\']', '[1,5]', '{}', '[1]']) {
+      const sim = boot({ start: '2026-10-05T10:00:00', common: { g: 'px' }, kvs: { [EXT]: v } });
+      assertAlive(sim);
+      assert.equal(sim.fetchCount(), 0, v);
+      assert.equal(sim.status(0).s.pe, 1);
+    }
+  });
+
+  test('priceshift-ext ei vaikuta Eleringin maihin', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00', kvs: ext(PROXY) });
+    assert.equal(sim.fetchCount(), 1);
+    assert.match(sim.httpLog[0].url, /^https:\/\/dashboard\.elering\.ee\//);
+  });
+
+  test('osoitteen muutos: hinnat haetaan uudesta osoitteesta asetusten uudelleenluvun jälkeen', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00', common: { g: 'px' }, kvs: ext(PROXY) });
+    assert.equal(sim.fetchCount(), 1);
+    sim.kvs.set(EXT, "[1,'http://192.168.1.51/prices']");
+    sim.get('r=r');
+    sim.settle();
+    assert.equal(sim.fetchCount(), 2);
+    assert.match(sim.httpLog[1].url, /^http:\/\/192\.168\.1\.51\/prices\?fields=px&f=p&start=2026-10-05/);
+    //Sama osoite uudelleen luettuna: ei uutta hakua
+    sim.get('r=r');
+    sim.settle();
+    assert.equal(sim.fetchCount(), 2);
+  });
+
+  test('maan vaihto proxyksi ja takaisin hakee hinnat uudesta lähteestä', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00', kvs: ext(PROXY) });
+    sim.kvs.set('priceshift', sim.kvs.get('priceshift').replace("'fi'", "'px'"));
+    sim.get('r=r');
+    sim.settle();
+    assert.equal(sim.fetchCount(), 2);
+    assert.ok(sim.httpLog[1].url.startsWith(PROXY + '?fields=px&f=p&'));
+    sim.kvs.set('priceshift', sim.kvs.get('priceshift').replace("'px'", "'ee'"));
+    sim.get('r=r');
+    sim.settle();
+    assert.equal(sim.fetchCount(), 3);
+    assert.match(sim.httpLog[2].url, /fields=ee&/);
+  });
+
+  test('r=t: osoitteen tarkistus hakee tämän päivän hinnat, tulos tilaan, asetukset ja hinnat ennallaan', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00' });
+    const before = sim.status(0);
+    const u = 'http://192.168.1.50/x?a=1&b=2';
+    assert.equal(sim.request(`r=t&u=${u}`).code, 204);
+    assert.equal(sim.status(0).s.tr, -1);
+    sim.settle();
+    const st = sim.status(0);
+    assert.equal(st.s.tr, 96, "hintojen määrä vastauksessa (15 min)");
+    assert.equal(sim.httpLog[1].url, `${u}&fields=px&f=p&start=2026-10-05T00:00:00%2b03:00&end=2026-10-05T23:59:59%2b03:00`);
+    assert.equal(st.c.g, 'fi');
+    assert.equal(st.s.p[0].ts, before.s.p[0].ts);
+    assert.equal(sim.rows(0).length, 24);
+    assert.equal(sim.kvs.has('priceshift-ext'), false);
+    //Ei uusia hakuja tarkistuksen jälkeen
+    sim.settle();
+    assert.equal(sim.fetchCount(), 2);
+  });
+
+  test('r=t: kelpaamaton osoite -> 400 eikä pyyntöä', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00' });
+    for (const u of ['', 'ftp://x', 'http://a b', 'http://x/#', 'https://dashboard.elering.ee/api/nps/price/csv'.replace('https', 'file')]) {
+      assert.equal(sim.request(`r=t&u=${u}`).code, 400, u);
+    }
+    assert.equal(sim.request('r=t').code, 400);
+    sim.settle();
+    assert.equal(sim.fetchCount(), 1);
+    assert.equal(sim.status(0).s.tr, 0);
+  });
+
+  test('r=t: epäonnistunut tarkistus ei kasvata virhelaskureita eikä poista hintoja', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00' });
+    sim.net.mode = 404;
+    assert.equal(sim.request(`r=t&u=${PROXY}`).code, 204);
+    sim.settle();
+    const st = sim.status(0);
+    assert.equal(typeof st.s.tr, 'string');
+    assert.match(st.s.tr, /code 404/);
+    assert.equal(st.s.errTot, 0);
+    assert.equal(st.s.errCnt, 0);
+    assert.equal(sim.rows(0).length, 24);
+    assert.ok(st.s.tr.length <= 80);
+  });
+
+  test('v11: r=t: väärän muotoinen avain -> virhe tilaan ennen pyyntöä, laskurit ja hinnat ennallaan', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00' });
+    assert.equal(sim.request(`r=t&k=abc&u=${PROXY}`).code, 204);
+    sim.settle();
+    const st = sim.status(0);
+    assert.equal(st.s.tr, 'Error: invalid key of the proxy');
+    assert.equal(sim.fetchCount(), 1, 'ei pyyntöä proxylle');
+    assert.equal(st.s.errTot, 0);
+    assert.equal(st.s.errCnt, 0);
+    assert.equal(sim.rows(0).length, 24);
+  });
+
+  test('proxyn vastaus tekstinä (ei application/octet-stream) ei kelpaa', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00', common: { g: 'px' }, kvs: ext(PROXY), settle: false });
+    sim.net.res = { code: 200, body: '"a";"b";"c"\n' };
+    sim.settle();
+    assertAlive(sim);
+    assert.equal(sim.rows(0).length, 0);
+    assert.ok(sim.status(0).s.errTot > 0);
+  });
+});
+
+describe('hintojen tiivistys (v11)', () => {
+  test('hinnat tiivistetään atob(btoa()):lla silmukassa, ei vastauksen käsittelyssä', () => {
+    const sim = boot({ start: '2026-10-05T10:00:00' });
+    assertAlive(sim);
+
+    const len = sim.evaluate('_.p[0].length');
+    assert.ok(len > 0);
+    const packs = sim.atobLog.filter(a => a.pack && a.out === len);
+    assert.ok(packs.length >= 1, 'tämän päivän hinnat tiivistetty');
+    assert.ok(packs.every(a => a.call === ''), 'ei HTTP-vastauksen käsittelijässä (vastaus on silloin vielä muistissa)');
+  });
+
+  test('tiivistys ei muuta hintoja', () => {
+    const sim = boot({ start: '2026-10-05T14:00:00' });
+    const today = sim.rows(0);
+    sim.advanceTo('2026-10-05T15:10:00');
+    assert.deepEqual(sim.rows(0), today, 'tämän päivän hinnat ennallaan');
+    assert.ok(sim.rows(1).length > 0);
+    //Molempien päivien hinnat on tiivistetty huomisen haun jälkeen
+    const t = new Date('2026-10-05T15:00:00').getTime();
+    const lens = sim.evaluate('[_.p[0].length, _.p[1].length]');
+    for (const len of lens) {
+      assert.ok(sim.atobLog.some(a => a.pack && a.call === '' && a.out === len && a.t >= t), `pituus ${len}`);
+    }
   });
 });

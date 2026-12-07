@@ -10,6 +10,20 @@ Skriptiä testataan kolmella tasolla. Jokainen taso näkee eri asioita, ja ne t�
 
 Vaatimukset: Node.js 20 tai uudempi. Testit eivät tarvitse lisäkirjastoja.
 
+## Skriptin kääntäminen
+
+1) Asenna Node.js
+2) Kloonaa repository ja avaa terminaali `priceshift-for-shelly`-kansiossa
+3) Aja komento `npm i` asentaaksesi kirjastot
+4) Aja komento `npm run build` kääntääksesi projektin
+5) Valmiit skriptit löytyvät `dist/`-kansiosta: pääskripti `priceshift.js`, lisäosaversiot kansiossa `addons/`, asetusskripti ja siirtomaksu-skripti kansiossa `tools/` (`priceshift-kvs-config.js` ja `priceshift-kvs-transfer-fees.js`) sekä hintaproxyt kansiossa `proxy/` (`proxy-nordpool.js`, `proxy-entso.js`, `proxy-energycharts.js` ja Node.js-paketti `priceshift-proxy.tar.gz`).
+
+Kehitysympäristö omaa laitetta vasten:
+
+* `npm run debug` kuuntelee laitteen UDP-lokia portissa 8001 (laitteen asetuksissa UDP debug tähän koneeseen).
+* `npm run upload` lataa pääskriptin laitteeseen. Laitteen osoite annetaan ympäristömuuttujassa `SHELLY_URL`, esimerkiksi `SHELLY_URL=http://192.168.1.50 npm run upload`. `npm start` tekee käännöksen ja latauksen peräkkäin.
+* `npm run serve` tarjoaa käyttöliittymän tiedostot paikallisesti osoitteessa `http://localhost:3000`. Sivu yrittää hakea tiedot laitteesta, jonka osoite on tiedostossa `src/statics/dev.js`; oman laitteen osoitteen voi antaa tiedostossa `src/statics/dev.local.js` (ei versionhallinnassa), esimerkiksi `SRV = "http://192.168.1.50";`. Nykyiset laiteohjelmistot (mitattu 2.0.1) vastaavat kuitenkin koodilla 403 pyyntöihin, jotka tulevat muualta kuin laitteen omalta sivulta, joten paikallinen sivu ei saa laitteelta tietoja ilman selaimen suojausten ohittamista. Käyttöliittymän kehitykseen oikeilla tiedoilla sopii paremmin simulaattori selaimessa, ks. [Simulaattori selaimessa](#simulaattori-selaimessa).
+
 ## Komennot
 
 | Komento | Mitä ajaa |
@@ -20,6 +34,7 @@ Vaatimukset: Node.js 20 tai uudempi. Testit eivät tarvitse lisäkirjastoja.
 | `npm run test:addons` | lisäosien testit: yksin ja pääskriptin kanssa |
 | `npm run test:addons:alone` | lisäosat vain yksin |
 | `node --test test/addons/open-meteo-api.test.js` | yhden lisäosan testit |
+| `node --test test/addons/open-meteo-api.compare.js` | sääennusteen lisäosan vertailu edelliseen versioon (ei kuulu `npm test`-ajoon, aja lisäosan muutosten jälkeen) |
 | `node --test test/logic.test.js` | yksi testitiedosto |
 | `node --test --test-name-pattern="hintaraja"` | testit, joiden nimessä on annettu teksti |
 | `npm run test:device -- <osoite>` | laitetesti, ks. [Laitetesti](#laitetesti) |
@@ -28,24 +43,26 @@ Skriptin lokin saa näkyviin asettamalla ympäristömuuttujan `SIM_LOG=1`.
 
 ## Testien määrä ja kesto
 
-Simulaattoritestejä on 899. `npm test` ajaa ne kahdesti, lähdekoodia ja koontiversiota vastaan, ja kumpikin ajo kestää muutaman sekunnin.
+Simulaattoritestejä on 1473. `npm test` ajaa ne kahdesti, lähdekoodia ja koontiversiota vastaan. Kumpikin ajo kestää noin 15 sekuntia.
 
 | Kokonaisuus | Testejä |
 | --- | --- |
-| Asetussivu | 149 |
-| Käyttöliittymän tiedostot (lataus, pakkaus, otsakkeet) | 11 |
-| Tilasivun ennuste ja hintakaavio | 85 |
+| Asetussivu (myös värimaailma, siirtotuotteet ja oma hintalähde) | 197 |
+| Tilasivun ennuste ja hintakaavio | 90 |
+| Historiasivu | 11 |
 | Kaksikielisyys | 24 |
-| Ohjauslogiikka | 105 |
-| Lisäosat | 100 |
-| Korjatut viat | 81 |
-| Hintojen haku ja jäsennys | 84 |
+| Ohjauslogiikka | 113 |
 | 15 ja 30 minuutin ohjaus | 44 |
-| Kellonsiirtopäivät ja testirajapinta | 68 |
-| HTTP-rajapinta (tila, asetukset, pakko-ohjaus, virhetilanteet) | 55 |
-| Ohjausten määrä | 25 |
-| Muuttujien näkyvyys vanhoissa laiteohjelmistoissa | 23 |
-| Muut (asetusskripti, muistiarvio, historiasivu, lisäosarajapinta, purkuesimerkit) | 45 |
+| Lisäosat ja lisäosarajapinta | 178 |
+| Korjatut viat | 86 |
+| Hintojen haku ja jäsennys (Elering, Energy-Charts, oma hintaproxy, toinen Shelly-rele hintalähteenä) | 172 |
+| Hintaproxyt (Nord Pool, ENTSO-E, Energy-Charts, Node.js, paketti ja asennusskripti) | 157 |
+| Yhteensopivuus julkaistun version 10.0.0 kanssa (hintojen jäsennys, virtuaalinen kytkin, värimaailma-asetus) | 9 |
+| Kellonsiirtopäivät ja testirajapinta | 112 |
+| HTTP-rajapinta (tila, asetukset, asetusten muutos nimillä, pakko-ohjaus, virhetilanteet, välimuisti, ?info) | 84 |
+| Ohjausten määrä | 26 |
+| Koonti (muuttujien näkyvyys vanhoissa laiteohjelmistoissa, koontitunniste, lisäosien tiivistys) | 121 |
+| Muut (asetusskripti, muistiarvio, purkuesimerkit, sivujen globaalit nimet, Shellyn kirjaston luettelo) | 49 |
 
 Laitetesti tekee oikealla laitteella noin 70-80 tarkistusta ja kestää noin 10 minuuttia kellotesteineen. Jokainen lisäosaversio ajetaan erikseen, ja yksi ajo kestää ilman kellotestejä noin 7 minuuttia.
 
@@ -57,9 +74,9 @@ Laitetesti tekee oikealla laitteella noin 70-80 tarkistusta ja kestää noin 10 
 | `sim/elering.js` | Elering-rajapinnan CSV-vastausten muodostus |
 | `sim/addon-alone.js` | Lisäosan ajaminen yksin ilman pääskriptiä |
 | `helpers.js` | Testien apufunktiot (`boot`, `runDay`, `runDaySlots`, ...) |
-| `fixtures/` | Oikeita Elering-vastauksia: tavallinen päivä ja kellonsiirtopäivät |
+| `fixtures/` | Oikeita Elering-vastauksia (tavallinen päivä ja kellonsiirtopäivät) sekä julkaistut versiot 3.4.0 ja 10.0.0 vertailuja varten |
 | `logic.test.js` | Ohjauslogiikka: ohjaustavat, rajat, pakko-ohjaukset, vikatilanteet, historia |
-| `prices.test.js` | Hintojen haun ajoitus, jäsennys, virheellinen data ja katkot |
+| `prices.test.js` | Hintojen haun ajoitus, jäsennys, virheellinen data ja katkot, hintalähteen tarkistus ja oma hintaproxy |
 | `quarter.test.js`, `half.test.js` | Ohjaus 15 ja 30 minuutin hinnoilla, tuntimäärä desimaaleina |
 | `dst-periods.test.js` | Jaksojen rajat kellonsiirtopäivinä, ja skriptin päivämäärien aikavyöhyke kuten laitteella (mitattu) |
 | `instances.test.js` | Ohjausten määrän muuttaminen ajon aikana |
@@ -67,6 +84,14 @@ Laitetesti tekee oikealla laitteella noin 70-80 tarkistusta ja kestää noin 10 
 | `settings-api.test.js` | Asetusten muuttaminen HTTP-pyynnöllä (`r=w`) |
 | `ui-parity.test.js` | Tilasivun ohjausennuste ja hintakaavio verrattuna laitteen todelliseen ohjaukseen |
 | `ui-config.test.js` | Asetussivu: syöttömaskit, pyöristys, lähtökentän tarkistus, varoitukset |
+| `ui-config-ext.test.js` | Asetussivu: oman hintaproxyn osoite, tarkistus ja tallennus, Energy-Chartsin alue |
+| `compat-10.0.0.test.js` | Sama Eleringin vastaus antaa samat hinnat kuin julkaistu versio 10.0.0 (myös kellonsiirtopäivät) |
+| `proxy.test.js`, `proxy-node.test.js` | Nord Pool -hintaproxy simulaattorissa (Nord Poolin vastaukset `sim/nordpool.js`) ja Node.js-ajoympäristössä |
+| `proxy-entso.test.js` | ENTSO-E-hintaproxy simulaattorissa (vastaukset `sim/entso.js` oikean rajapinnan rakenteen mukaan) ja Node.js-ajoympäristössä, vertailu Nord Pool -proxyyn ja proxyversioiden muodostus lähdekoodista (`after-build.js`) |
+| `proxy-energycharts.test.js` | Energy-Charts-hintaproxy simulaattorissa (vastaukset `sim/energycharts.js` oikean rajapinnan rakenteen mukaan) ja Node.js-ajoympäristössä, vertailu Nord Pool -proxyyn |
+| `energycharts-main.test.js` | Energy-Charts pääskriptin hintalähteenä: pyyntö laitteen paikallisesta päivästä, jäsennys ja virheellinen data, ajoitus (klo 15-16, tarkistus 22:50-23:50, käynnistyksen viive), kellonsiirtopäivät, 404 ja 429 (Retry-After), samat hinnat kuin Energy-Charts-proxyn kautta |
+| `leader.test.js` | Pääskripti toisen laitteen hintalähteenä (päälaite): pakattu vastaus (`f=p`), 503 ja Retry-After, asiakaslaitteen suunniteltu odotus ilman virhettä, samat hinnat kahdella simulaattorilla |
+| `proxy-install.test.js` | Hintaproxyn Node.js-paketti (`dist/proxy/priceshift-proxy.tar.gz`) ja asennusskripti (`proxy/install.sh`) testitilassa: paketti puretaan ja asennus ajetaan väliaikaiskansioon ilman systemd:tä |
 | `ui-history.test.js` | Historiasivu: historian purku ja hintahaun virhetilasto |
 | `i18n.test.js` | Kaksikielinen käyttöliittymä: jokaisella tekstillä on englanninkielinen käännös, käännöstiedostossa ei ole käyttämättömiä rivejä, käännösfunktiot |
 | `user-scripts.test.js` | Lisäosarajapinta `USER_CONFIG`, `USER_OVERRIDE`, `USER_LOOP` |
@@ -74,8 +99,10 @@ Laitetesti tekee oikealla laitteella noin 70-80 tarkistusta ja kestää noin 10 
 | `config-script.test.js` | Erillinen asetusskripti pääskriptin rinnalla |
 | `known-issues.test.js` | Korjatut viat: jokaiselle testi, joka estää vian paluun |
 | `memory.test.js` | Muistin käytön arvio verrattuna laitteelta mitattuun budjettiin |
-| `unpack-doc.test.js` | `docs/unpack.md`: ulkoisen ohjelman purkufunktiot luetaan dokumentista ja verrataan skriptin omaan hintalaskentaan ja historiaan |
-| `build-scope.test.js` | Muuttujien näkyvyys: koodi toimii myös laiteohjelmistoissa, joissa `let` ja `const` toimivat kuin `var` (esim. Gen 2:n 1.3.2) |
+| `unpack-doc.test.js` | `docs/unpack.fi.md` (ja englanninkielisen `docs/unpack.md`:n koodilohkojen samuus): ulkoisen ohjelman purkufunktiot luetaan dokumentista ja verrataan skriptin omaan hintalaskentaan ja historiaan |
+| `build-id.test.js` | Koontiversion tunniste (`s.b`, proxyn `b`): jokaisessa koontiversiossa on oma tunniste, joka on sen sisällön tiiviste, ja sama koodi antaa aina saman tunnisteen |
+| `build-scope.test.js` | Muuttujien näkyvyys: koodi toimii myös laiteohjelmistoissa, joissa `let` ja `const` toimivat kuin `var` (esim. Gen 2:n 1.3.2). Koontiversioissa lisäosien käyttämät nimet ovat ennallaan eikä ylätason nimiä esitellä kahdesti. Koonneissa ei ole `\u`-merkintöjä, joita Shellyn tulkki ei tue. Kaikissa koonneissa (myös proxyt) ylätason nimi ei ole minkään paikallisen nimen tai parametrin kanssa sama eikä millekään paikalliselle muuttujalle anneta arvoa ennen esittelyä (tulkki ei nosta esittelyjä; koontivaihe esittelee tällaiset muuttujat funktion alussa, ja uusi kohta pysäyttää testin: aja silloin laitetesti Gen 2 -laitteella ja lisää kohta testin hyväksyttyihin) eikä esittelemättömälle nimelle anneta arvoa (syntyisi globaali muuttuja), ja sisäkkäisiä nimettömiä funktioita on enintään 2 tasoa (useampi kaataa laitteen) |
+| `page-globals.test.js` | Käyttöliittymän pienennetyt skriptit (`dist/statics`) eivät esittele samaa globaalia nimeä: selain hylkäisi silloin koko tiedoston, ja sivu olisi rikki |
 | `run-dist.js` | Ajaa testisarjan koontiversiota vastaan (osa `npm test` -komentoa) |
 | `serve.js` | Simulaattori selaimessa käytettäväksi |
 | `device/run.js` | Laitetesti |
@@ -84,9 +111,9 @@ Laitetesti tekee oikealla laitteella noin 70-80 tarkistusta ja kestää noin 10 
 
 ## Simulaattori
 
-Simulaattori lataa tiedoston `src/shelly-porssisahko.js` (tai jonkin `src/after-build/`-version) sellaisenaan ja antaa sille simuloidut Shelly-rajapinnat, ohjattavan kellon ja Elering-vastaukset.
+Simulaattori lataa tiedoston `src/priceshift.js` (tai jonkin `src/after-build/`-version) sellaisenaan ja antaa sille simuloidut Shelly-rajapinnat, ohjattavan kellon ja Elering-vastaukset.
 
-Toinen ajo (`run-dist.js`) lataa pääskriptin tilalle koontiversion `dist/shelly-porssisahko.js` (ympäristömuuttuja `SIM_MAIN`). Laitteelle menee juuri tämä minimoitu versio, jossa `let` ja `const` on muutettu `var`-muotoon, joten ajo varmistaa, että minimointi ei muuta toimintaa. Sivutiedostoja verrataan silloin minimoituihin tiedostoihin (`dist/statics/*.nozip.*`). Ajo pysähtyy heti, jos koontiversio on vanhempi kuin lähdekoodi.
+Toinen ajo (`run-dist.js`) lataa pääskriptin tilalle koontiversion `dist/priceshift.js` (ympäristömuuttuja `SIM_MAIN`). Laitteelle menee juuri tämä minimoitu versio, jossa `let` ja `const` on muutettu `var`-muotoon, joten ajo varmistaa, että minimointi ei muuta toimintaa. Sivutiedostoja verrataan silloin minimoituihin tiedostoihin (`dist/statics/*.nozip.*`). Koontiversiossa myös ylätason nimet on lyhennetty: testit lukevat sisäisiä arvoja alkuperäisillä nimillä (`sim.evaluate`), ja simulaattori vaihtaa ne lyhennettyihin koonnin kirjoittaman nimilistan `dist/names/priceshift.names.json` mukaan (ei gitissä). Ajo pysähtyy heti, jos koontiversio on vanhempi kuin lähdekoodi.
 
 - **Kello ei etene itsestään.** Testi siirtää aikaa, ja simulaattori ajaa ajastimet ja RPC-vastaukset aikajärjestyksessä. Vuorokauden ajo kestää millisekunteja ja tulos on aina sama.
 - **Kello käyttäytyy kuten laitteessa:** kaikille päivämäärille käytetään samaa, sen hetkistä aikavyöhyke-eroa. Kesäaikasääntöjä ei ole.
@@ -116,13 +143,7 @@ test('4 halvinta tuntia', () => {
 
 ### Testit toista pääskriptiä vasten
 
-Testit voi ajaa myös toista pääskriptiä vasten, esimerkiksi valmista buildia tai vanhaa versiota:
-
-```bash
-SIM_MAIN=$PWD/dist/shelly-porssisahko.js npm test
-```
-
-Staattisten tiedostojen testit epäonnistuvat silloin odotetusti, koska build minimoi tiedostot.
+Koontiversiota vastaan testit ajetaan komennolla `npm run test:dist`, ks. [Simulaattori](#simulaattori). Ympäristömuuttujalla `SIM_MAIN` voi antaa muunkin pääskriptin, esimerkiksi vanhan version. Sivutiedostoja lähdekoodiin vertaavat testit voivat silloin epäonnistua.
 
 ### Simulaattori selaimessa
 
@@ -139,7 +160,8 @@ node test/serve.js --port 8080 --speed 60 --start 2026-10-05T14:00:00
 | `--port` | Portti, jossa käyttöliittymä näkyy (oletus 8080) |
 | `--speed` | Kellon nopeus: 1 = oikea aika (oletus), 60 = minuutti sekunnissa |
 | `--start` | Simulaattorin kellonaika käynnistyessä |
-| `--script` | Ajettava skripti, esimerkiksi lisäosaversio `shelly-porssisahko-addon-temp.js` (oletus pääskripti) |
+| `--script` | Ajettava skripti, esimerkiksi lisäosaversio `priceshift-addon-temperature.js` (oletus pääskripti) |
+| `--name` | Laitteen nimi (oletus Simu), `-` = ei nimeä kuten Shellyssä, jolle ei ole annettu nimeä |
 
 **Käyttöliittymän avaaminen**
 
@@ -172,7 +194,7 @@ Jokaisella mukana tulevalla lisäosalla on oma tiedostonsa hakemistossa `test/ad
 const { loadAddon } = require('../sim/addon-alone');
 
 test('-12 °C -> 7 tuntia', () => {
-  const addon = loadAddon('shelly-porssisahko-addon-temp-hours.js', {
+  const addon = loadAddon('priceshift-addon-temperature-hours.js', {
     components: { 'temperature:100': { tC: -12 } },
     config: [{ m2: { c: 2 } }]
   });
@@ -200,7 +222,7 @@ Sama simulaattori kuin muissa testeissä, mutta ladattuna on lisäosaversio:
 
 ```js
 const sim = boot({
-  script: 'shelly-porssisahko-addon-temp-hours.js',
+  script: 'priceshift-addon-temperature-hours.js',
   inst: { mode: 2, m2: { p: 24, c: 2 } },
   components: { 'temperature:100': { tC: -12 } }
 });
@@ -220,7 +242,9 @@ Sääpalvelun vastaus annetaan kentällä `sim.net.other`, ja H&T:n lähettämä
 
 Laitetesti lataa valmiin skriptin oikeaan Shellyyn ja tarkistaa perustoiminnot. Se löytää asiat, joita simulaattori ei voi nähdä.
 
-> **Vain kehityslaitteelle, jossa ei ole kuormaa.** Testi kytkee releitä päälle ja pois, korvaa laitteen pörssisähköskriptin ja kirjoittaa sen asetuksia.
+> **Vain kehityslaitteelle, jossa ei ole kuormaa.** Testi kytkee releitä päälle ja pois, korvaa laitteen PriceShift-skriptin ja kirjoittaa sen asetuksia.
+
+Kehityslaitteessa ei saa olla salasanaa: laitetesti ja asennus `shelly-builder.js`:llä eivät toimi, kun laitteessa on salasana.
 
 ```bash
 npm run build
@@ -231,14 +255,17 @@ Testi näyttää aluksi laitteen tiedot ja listan siitä, mitä se laitteelle te
 
 | Valinta | Vaikutus |
 | --- | --- |
-| `--file <polku>` | ladattava skripti (oletus `dist/shelly-porssisahko.js`) |
+| `--file <polku>` | ladattava skripti (oletus `dist/priceshift.js`) |
 | `--clock` | ajaa lisäksi kellotestit, jotka siirtävät laitteen kelloa |
 | `--clock-only` | ajaa vain käynnistyksen ja kellotestit |
-| `--addon <nimi>` | testaa lisäosaversion: `addon-temp`, `addon-temp-hours`, `ht-sensor-temp`, `open-meteo-api` tai `1-instance-no-history` |
-| `--fresh` | uusi asennus: poistaa ensin pörssisähkön skriptin ja kaikki asetukset (myös version 3.x) ja tarkistaa, että tyhjään laitteeseen luodaan oletusasetukset |
+| `--addon <nimi>` | testaa lisäosaversion: `addon-temperature`, `addon-temperature-hours`, `ht-sensor-temperature`, `open-meteo-api`, `schedule` tai `1-instance-no-history` |
+| `--fresh` | uusi asennus: pysäyttää ensin PriceShiftin skriptin, poistaa kaikki asetukset (myös version 3.x) ja tarkistaa, että tyhjään laitteeseen luodaan oletusasetukset |
 | `--dst` | kellonsiirtotestit testirajapinnalla (ks. [Kellonsiirrot testirajapinnalla](#kellonsiirrot-testirajapinnalla)). Ei yhdessä muiden testivalintojen kanssa |
-| `--upgrade` | päivitys: asentaa ensin alkuperäisen version 3.4.0 (`fixtures/shelly-porssisahko-3.4.0.js`) ja sille asetukset, päivittää version 10 ja tarkistaa asetusten siirron. Ei yhdessä valinnan `--addon` kanssa |
+| `--upgrade` | päivitys: asentaa ensin alkuperäisen version 3.4.0 (`fixtures/shelly-porssisahko-3.4.0.js`) ja sille asetukset, päivittää PriceShiftiin ja tarkistaa asetusten siirron. Ei yhdessä valinnan `--addon` kanssa |
+| `--proxy <osoite>` | pääskriptin ja oman hintaproxyn yhteistoiminta, ks. alla |
 | `--yes` | ei kysy vahvistusta |
+
+Valinta `--proxy <osoite>` testaa pääskriptin ja toisessa laitteessa olevan oman hintaproxyn yhteistoiminnan: osoitteen tarkistus, pakatut hinnat (samat kuin proxyn pakatussa vastauksessa), hintalähde ja kellojen ero, hintahaun muistihuippu, proxy ei vastaa ja kelpaamaton osoite. Kesto noin minuutti. Kellonsiirtopäiviä proxyn kanssa ei ole testattu laitteilla, vain simulaattorissa, koska tulevien kellonsiirtopäivien hintoja ei vielä ole Nord Poolissa.
 
 Jokaisella laitteella ja jokaisella laiteohjelmistoversiolla ajetaan sekä uusi asennus (`--fresh`) että päivitys (`--upgrade`), ja lisäksi kaikki lisäosaversiot.
 
@@ -255,16 +282,17 @@ Jokaisella laitteella ja jokaisella laiteohjelmistoversiolla ajetaan sekä uusi 
 | Kellonsiirrot (`--dst`) | seuraavat kaksi kellonsiirtoa: huomisen hinnat, keskiyön vaihto, varmistushaku, logiikan ajo siirron jälkeen. Hinnat ja ohjaus verrataan simulaattoriin samoilla asetuksilla, ja ohjaus tilasivun suunnitelmaan |
 | Lisäosa (`--addon`) | lisäosakohtaiset tarkistukset ilman lähtöjä |
 | Uusi asennus (`--fresh`) | yksi ohjaus, oletusasetukset, vain yleiset asetukset ja ohjaus #1 tallennetaan, version 3.x avaimiin ei kirjoiteta |
-| Päivitys (`--upgrade`) | versio 3.4.0 käynnistyy ja käyttää asetuksia (kolme ohjausta, kaikki ohjaustavat, omat jaksot, varmuus- ja pakko-ohjaustunnit, hintarajat, ääkköset nimissä). Versio 10: kaikki asetukset siirtyvät, uudet asetukset saavat oletusarvot, asetukset tallennetaan uusiin avaimiin, ohjaus toimii, muutos tallentuu uuteen avaimeen ja version 3.x avaimet jäävät ennalleen |
+| Päivitys (`--upgrade`) | versio 3.4.0 käynnistyy ja käyttää asetuksia (kolme ohjausta, kaikki ohjaustavat, omat jaksot, varmuus- ja pakko-ohjaustunnit, hintarajat, ääkköset nimissä). PriceShift: kaikki asetukset siirtyvät, uudet asetukset saavat oletusarvot, asetukset tallennetaan avaimiin `priceshift`..., ohjaus toimii, muutos tallentuu uuteen avaimeen ja version 3.x avaimet jäävät ennalleen |
 
-Testi mukautuu laitteen lähtöjen määrään: usean lähdön laitteella ajetaan lisäksi testit, joissa yksi ohjaus ohjaa kaikkia lähtöjä ja jokaisella ohjauksella on oma lähtönsä.
+Testi mukautuu laitteen lähtöjen määrään: usean lähdön laitteella ajetaan lisäksi testit, joissa yksi ohjaus ohjaa kaikkia lähtöjä ja jokaisella ohjauksella on oma lähtönsä. Jos laitteessa ei ole yhtään relettä (esim. Shelly The Pill), lähtöinä käytetään sen virtuaalikytkimiä (`boolean:N` = lähtö 6000 + N), ja niitä ohjataan kutsuilla `Boolean.Set` ja `Boolean.GetStatus`.
 
 ### Mitä laitteelle jää
 
-- Asetukset ja releiden tila palautetaan testiä edeltäneiksi. Valinnoilla `--fresh` ja `--upgrade` palautetaan myös version 3.x asetukset, ja skripti pysäytetään palautuksen ajaksi, jotta se ei kirjoita muistissa olevia asetuksia takaisin.
+- Hintalähteenä on testin ajan Elering FI (Energy-Chartsin pyyntöraja tulisi vastaan, kun skripti käynnistetään monta kertaa, eivätkä oman proxyn hinnat vastaa simulaattoria). Laitteen oma hintalähde palautetaan lopuksi muiden asetusten mukana.
+- Asetukset (myös neljännen ohjauksen) ja releiden tila palautetaan testiä edeltäneiksi. Valinnoilla `--fresh` ja `--upgrade` palautetaan myös version 3.x asetukset, ja skripti pysäytetään palautuksen ajaksi, jotta se ei kirjoita muistissa olevia asetuksia takaisin.
 - Laitteeseen jää testattu skripti. Lisäosatestin jälkeen tilalle ladataan tavallinen skripti.
 - Kellotestien jälkeen kello palautetaan ja skripti käynnistetään uudelleen, jotta historiaan ei jää rivejä väärällä päivämäärällä.
-- Kellonsiirtotestien (`--dst`) jälkeen testirajapinta poistetaan, kello palautetaan ja tilalle ladataan tavallinen skripti.
+- Kellonsiirtotestien (`--dst`) jälkeen testirajapinta pysäytetään (se jää laitteeseen, ks. alla), kello palautetaan ja tilalle ladataan tavallinen skripti.
 - Laitteen muihin skripteihin ei kosketa.
 
 ### Kellotestien rajoitukset
@@ -273,13 +301,14 @@ Testi mukautuu laitteen lähtöjen määrään: usean lähdön laitteella ajetaa
 - Vuorokauden vaihde voidaan testata vain kello 15:n jälkeen, kun huomisen hinnat on julkaistu. Aiemmin ajettuna testi ohittaa sen kohdan ja kertoo syyn.
 - Eleringillä ei ole hintoja tuleville kellonsiirtopäiville. Siksi kellonsiirrot testataan laitteella testirajapinnalla (`--dst`), ks. alla.
 - Jos laite synkronoi kellonsa kesken testin, kyseinen tarkistus epäonnistuu. Aja testi silloin uudelleen.
+- Kellotestit laskevat kellonajat testikoneen aikavyöhykkeellä, joten laitteen ja testikoneen aikavyöhykkeen pitää olla sama. Testi tarkistaa tämän alussa ja ohittaa kellotestit, jos aikavyöhykkeet eroavat.
 - Vanhoissa laiteohjelmistoissa (esim. Gen 2:n 1.3.2) ei ole kellon asetusta (`Sys.SetTime`), joten kellotestit ajetaan niillä vasta laiteohjelmiston päivityksen jälkeen.
 
 ### Kellonsiirrot testirajapinnalla
 
 Valinta `--dst` asentaa laitteeseen toiseksi skriptiksi testirajapinnan `device/fake-elering.js` (laitteella nimellä `elering-testirajapinta`). Se jäljittelee Eleringin rajapintaa laitteen sisällä ja vastaa Eleringin CSV-muodossa tuntihinnoilla mille tahansa päivälle. Pääskriptistä ladataan kopio, jossa vain hakuosoite on vaihdettu testirajapintaan (`http://localhost/script/<numero>/prices`). Julkaistava tiedosto ei muutu, ja `fake-elering.test.js` varmistaa, että koontiversiossa on Eleringin osoite.
 
-- Testirajapinta laskee Suomen, Viron, Latvian ja Liettuan (sama) ajan itse EU:n kesäaikasäännöllä, koska laite laskee kaikki päivämäärät nykyisellä poikkeamalla eikä tiedä tulevasta kellonsiirrosta.
+- Testirajapinta laskee Suomen, Viron, Latvian ja Liettuan yhteisen ajan itse EU:n kesäaikasäännöllä, koska laite laskee kaikki päivämäärät nykyisellä poikkeamalla eikä tiedä tulevasta kellonsiirrosta.
 - Simulaattorissa testirajapinnan vastaus on merkki merkiltä sama kuin Elering-mallin (`sim/elering.js`), myös kellonsiirtopäivinä, ja pääskripti ohjaa sen hinnoilla samoin.
 - Laitteella kello siirretään seuraavien kahden kellonsiirron edelliseen iltaan ja siirron yli. Laitteen hintoja ja ohjausta verrataan simulaattoriin, joka ajaa saman skenaarion samoilla asetuksilla.
 - Testi olettaa laitteen ja testikoneen aikavyöhykkeeksi Suomen, Viron, Latvian tai Liettuan ajan ja kertoo, jos niin ei ole.
@@ -296,62 +325,53 @@ Kellotestin keskiyö tarkistaa myös, että varmistushaku odottaa laitekohtaisen
 - **Tulkin erot:** Shelly ajaa muokattua Espruino-tulkkia. Node.js hyväksyy asioita, jotka laitteessa kaatuvat. Havaittuja eroja: sisäkkäiset nimettömät funktiot, `JSON.stringify` ja virheellinen UTF-8, kokonaislukujen muistinkulutus, lokirivin 128 merkin raja.
 - **Nopeus:** simulaattorissa kaikki on välitöntä. Laitteessa yksi lause kestää 0,2-0,5 millisekuntia ja funktiokutsu 2-3 millisekuntia.
 - **Verkko:** TLS:ää ja oikeita viiveitä ei simuloida, ja vastauksen HTTP-otsakkeet ovat pelkistetyt.
-- **Minimointi:** testit ajavat lähdekoodia. Valmiin buildin voi ajaa samoilla testeillä (ks. yllä).
+- **Minimointi:** `npm test` ajaa testit sekä lähdekoodia että koontiversiota vastaan, joten minimoinnin virheet näkyvät simulaattorissa.
 
 Lopullinen testaus tehdään aina laitteella.
 
 ## Laitteilla tehdyt testit
 
-Versio 10.0.0 on testattu kolmella laitemallilla. Uudet laitteet testattiin ensin tehdasversion laiteohjelmistolla ja sen jälkeen jokaisella päivitysaskeleella erikseen, koska laiteohjelmistojen välillä on eroja skriptien suorituksessa.
+PriceShift on testattu jokaisella taulukon laitteella ja laiteohjelmistolla: uusi asennus, päivitys versiosta 3.4.0, kaikki lisäosaversiot ja kellotestit. Kaikki tarkistukset menivät läpi. Kellonsiirrot on testattu laitteilla sekä kesä- että talviaikaan siirtymisen päivälle, ja talviaikaan siirtyminen osui lisäksi viikon pitkään ajoon.
 
 | Laite | Sukupolvi | Laiteohjelmistot |
 | --- | --- | --- |
-| Shelly Outdoor Plug S Gen3 | 3 | 2.0.1 |
-| Shelly 1 Gen4 | 4 | 1.5.99 (tehdasversio), 2.0.1 |
-| Shelly Pro 2 | 2 | 1.3.2 (tehdasversio), 1.3.3, 2.0.1 |
+| Shelly Pro 2 gen2 | 2 | 1.3.2\*, 1.3.3\*, 2.0.1, 2.0.3, 2.2.0 |
+| Shelly Outdoor Plug S gen3 | 3 | 2.0.1, 2.0.3, 2.2.0 |
+| Shelly The Pill | 3 | 1.8.99, 2.0.3 |
+| Shelly 1 gen4 | 4 | 1.5.99, 2.0.1, 2.0.3, 2.2.0 |
 
-Jokaisella laitteella ja laiteohjelmistolla ajettiin uusi asennus tyhjään laitteeseen (`--fresh`), päivitys versiosta 3.4.0 sen asetuksilla (`--upgrade`) ja kaikki viisi lisäosaversiota. Kellotestit ajettiin, kun laiteohjelmisto sallii kellon asettamisen. Luvut ovat onnistuneita tarkistuksia; yhtään epäonnistunutta ei jäänyt.
+\* Ei kellotestejä: laiteohjelmistoissa 1.3.2 ja 1.3.3 ei ole kellon asetusta (`Sys.SetTime`).
 
-| Laite, laiteohjelmisto | Uusi asennus | Päivitys 3.4.0:sta | Lisäosat | Kellotestit | Pitkä ajo |
-| --- | --- | --- | --- | --- | --- |
-| Outdoor Plug S Gen3, 2.0.1 | 71 (kellotestien kanssa) | 74 | 5/5 | mukana | viikko, yksi ohjaus (30 min tarkkuus, kaksi omaa jaksoa) |
-| Shelly 1 Gen4, 1.5.99 | 69 (kellotestien kanssa) | 74 | 5/5 | mukana | vuorokausi, yksi ohjaus (15 min tarkkuus, maksimihinta, varmuustunnit) |
-| Shelly 1 Gen4, 2.0.1 | 71 (kellotestien kanssa) | 74 | 5/5 | mukana | viikko, yksi ohjaus (15 min tarkkuus, maksimihinta, varmuustunnit, kausisiirto) |
-| Pro 2 Gen 2, 1.3.2 | 68 | 82 | 5/5 | ei mahdollinen* | vuorokausi, kaksi ohjausta (30 min halvimmat kahdella jaksolla, keskihintaraja ja pakko-ohjaus pois) |
-| Pro 2 Gen 2, 1.3.3 | 68 | 82 | 5/5 | ei mahdollinen* | vuorokausi, kaksi ohjausta (30 min halvimmat kahdella jaksolla, keskihintaraja ja pakko-ohjaus pois) |
-| Pro 2 Gen 2, 2.0.1 | 78 (kellotestien kanssa) | 82 | 5/5 | mukana | viikko, kolme ohjausta (30 min halvimmat kahdella jaksolla, keskihintaraja ja pakko-ohjaus pois, 15 min halvimmat maksimihinnalla ilman lähtöä) |
+Pillissä ei ole relettä, joten testien lähtö on digitaalilähdöksi asetettu nasta (`switch:201`).
 
-\* Laiteohjelmistoissa 1.3.2 ja 1.3.3 ei ole kellon asetusta (`Sys.SetTime`).
+**Pitkät ajot:** PriceShiftiä on ajettu testilaitteilla yhtäjaksoisesti koko kehityksen ajan lokakuusta 2026 alkaen, kaikilla taulukon laiteohjelmistoilla ja yhdestä neljään ohjauksella. Lisäksi edeltävä versio 10 on ollut oikeassa käytössä Shelly Pro 2:lla 8.10.2026 alkaen.
 
-Vuorokauden ajoissa laitteet olivat yhtäjaksoisesti käynnissä vuorokauden vaihteen ja seuraavan päivän hintojen haun yli, ja jokaista releen kytkentää verrattiin tilasivun laskemaan suunnitelmaan: ristiriitoja ei ollut. Toisessa ajossa (Gen4 2.0.1, Pro 2 1.3.3 ja plug yhtä aikaa samassa verkossa) hintahaut keskiyöllä ja kello 15 tapahtuivat laitekohtaisilla viiveillä eri hetkinä, eikä yhtään hakua epäonnistunut.
+Vuorokauden ajoissa laitteet olivat yhtäjaksoisesti käynnissä vuorokauden vaihteen ja seuraavan päivän hintojen haun yli, ja jokaista releen kytkentää verrattiin tilasivun laskemaan suunnitelmaan: ristiriitoja ei ollut. Toisessa ajossa (gen4 2.0.1, Pro 2 1.3.3 ja plug yhtä aikaa samassa verkossa) hintahaut keskiyöllä ja kello 15 tapahtuivat laitekohtaisilla viiveillä eri hetkinä, eikä yhtään hakua epäonnistunut.
 
 Viikon yhtäjaksoisessa ajossa olivat mukana kaikki kolme laitetta laiteohjelmistolla 2.0.1 (Pro 2 pelkällä kaapeliyhteydellä), yhteensä viisi ohjausta:
 
 - **Ohjaus:** jokainen releen kytkentä vastasi tilasivun laskemaa suunnitelmaa.
-- **Talviaikaan siirtyminen** osui ajoon: kellonsiirtopäivän 25 tunnin hinnat haettiin kokonaisina, eikä hintoja haettu uudelleen kellonsiirron kohdalla.
-- **Kausisiirto** oli käytössä Shelly 1 Gen4:llä: maanantaista lauantaihin päiväsiirto kello 07-22, sunnuntaina yösiirto koko päivän. Ero näkyi päivän keskihinnoissa verrattuna Pro 2:een, jolla oli samat siirtohinnat aikasiirtona.
-- **Kellonsiirtopäivän viat:** ajo paljasti kaksi vikaa, jotka korjattiin ja joille lisättiin simulaattoritestit. Kausisiirto käytti kellonsiirron jälkeen lauantain päiväsiirtoa, ja kello 00 alkava jakso alkoi kellonsiirron jälkeen vasta kello 01.
-- **Eleringin keskiyön häiriö:** rajapinta oli kolmena yönä seitsemästä hetken poissa käytöstä heti keskiyön jälkeen. Kaikkien laitteiden varmistushaku epäonnistui kolmesti, ja uusintayritys haki hinnat ilman käyttäjän toimia. Tämän vuoksi haut siirrettiin 3-5 minuuttia tasatunnin jälkeen.
-- **Cloudflaren pitkät otsakkeet** osuivat Pro 2:lle kahteen hakuun noin kuudestatoista, muille laitteille ei kertaakaan. Ero oli sattumaa: kaikkien laitteiden pyynnöt ovat samanlaiset (ks. docs/vertailu-3.4.0.md). Hintahaun tilastot (`s.fH`, `s.fPk`, `s.fPkH`) näyttivät tämän suoraan.
+- **Talviaikaan siirtyminen:** kellonsiirtopäivän 25 tunnin hinnat haettiin kokonaisina, eikä hintoja haettu uudelleen kellonsiirron kohdalla.
+- **Kausisiirto:** käytössä Shelly 1 gen4:llä, päiväsiirto maanantaista lauantaihin kello 07-22 ja yösiirto sunnuntaina koko päivän.
+- **Hintahaun häiriöt:** kun Eleringin rajapinta oli hetken poissa käytöstä keskiyön jälkeen, uusi yritys haki hinnat ilman käyttäjän toimia.
 
 Havainnot laiteohjelmistoista:
 
 - **1.3.2 (Pro 2, tehdasversio)** käsittelee lohkon sisällä esiteltyjä `let`- ja `const`-muuttujia kuin `var`-muuttujia. Minimoitu koontiversio kaatui siihen käynnistyksessä, kunnes koontivaihe muutettiin muuttamaan `let` ja `const` `var`-muotoon (ks. `build-scope.test.js`). Alkuperäinen 3.4.0 käynnistyy tällä laiteohjelmistolla.
 - **1.3.2 ja 1.3.3** eivät tarjoa kellon asetusta (`Sys.SetTime`); 2.0.1 tarjoaa, ja Pro 2:n kellotestit ajettiin sillä.
-- **1.5.99 (Shelly 1 Gen4, tehdasversio) ja 2.0.1** toimivat samoin; skriptimuistin koko on kaikissa sukupolvissa 25 186 tavua.
-- **Matter:** Shelly 1 Gen4 on testattu Matter päällä (ei paritettu) ja pois: skripti toimii molemmissa, skriptimuisti on sama 25 186 tavua ja laitteen vapaa muisti noin 35 kB pienempi Matter päällä. Outdoor Plug S Gen3:lla (2.0.1) Matter päällä skripti ei käynnisty lainkaan: se pysähtyy heti virheeseen `out_of_memory`, koska laitteen vapaa muisti putoaa noin 138 kB:sta 94 kB:iin. Matter pois päältä ja laitteen uudelleenkäynnistys palauttaa toiminnan. Kaikki muut testit on ajettu Matter pois päältä (plug) tai päällä (Gen4).
+- **1.5.99 (Shelly 1 gen4, tehdasversio) ja 2.0.1** toimivat samoin; skriptimuistin koko on kaikissa sukupolvissa 25 186 tavua.
+- **Matter:** Shelly 1 gen4 on testattu Matter päällä (ei paritettu) ja pois: skripti toimii molemmissa, skriptimuisti on sama 25 186 tavua ja laitteen vapaa muisti noin 35 kB pienempi Matter päällä. Outdoor Plug S gen3:lla (2.0.1) Matter päällä skripti ei käynnisty lainkaan: se pysähtyy heti virheeseen `out_of_memory`, koska laitteen vapaa muisti putoaa noin 138 kB:sta 94 kB:iin. Matter pois päältä ja laitteen uudelleenkäynnistys palauttaa toiminnan. Kaikki muut testit on ajettu Matter pois päältä (plug) tai päällä (gen4).
+- **Skriptin poisto kaataa laitteen, jos siinä on virtuaalikomponentteja** (todettu 2.0.1 Outdoor Plug S gen3 ja 2.0.3 Shelly The Pill, myös tehdasasetusten jälkeen): `Script.Delete` ja myös poisto Shellyn omasta hallinnasta käynnistävät laitteen uudelleen (`reset_reason` 4 = panic), kun laitteessa on yksikin virtuaalikomponentti (boolean, number). Skripti poistuu silti. Ilman virtuaalikomponentteja poisto toimii. Siksi `npm run upload` ja laitetesti kirjoittavat olemassa olevan skriptin koodin yli (`Script.PutCode`) eivätkä poista skriptiä; laitetestin testirajapinta (`--dst`) jää laitteeseen pysäytettynä. Skriptin numero säilyy samana.
+- **Shelly The Pill (2.0.3):** lähdöt ovat oheislaitteiden asetuksista (pinni 1 = `switch:201`), ja laitetesti hakee lähdöt komponenttiluettelosta. Asetus vaatii 2.0.3:ssa uudelleenkäynnistyksen.
 
 Pro 2:lla on lisäksi tehty kaapeliverkon testit (kaapeli ja Wi-Fi yhtä aikaa samassa verkossa sekä pelkkä kaapeli, Wi-Fi pois: käynnistysrivin osoite, hintahaku, käyttöliittymä ja laitetesti kaapeliosoitteen kautta) sekä sähkökatkosta toipuminen.
 
-Sähkökatkosta toipuminen on testattu kaikilla kolmella laitteella katkaisemalla virta: skripti käynnistyi itsestään, ja kellonaika, molempien päivien hinnat ja ohjaus olivat kunnossa noin 10-30 sekunnissa virran palattua. Asetukset säilyivät. Ilman käynnistyksen lämmittelyaikaa ohjaus toimi ennen kellonajan saamista hätätila-asetuksen mukaan ja kytki lähdön kahdesti (näkyi historiassa rivinä, jonka aika ei ole tiedossa); lämmittelyajan kanssa lähtö kytkettiin vain kerran, suoraan hinnan mukaan (testattu kaikilla kolmella laitteella).
+Sähkökatkosta toipuminen on testattu katkaisemalla virta (Pro 2 gen2, Outdoor Plug S gen3, Shelly 1 gen4) ja oikeissa virtakatkoissa (Shelly The Pill, myös proxykäytössä). Skripti käynnistyy itsestään, ja kellonaika, hinnat ja ohjaus ovat kunnossa yleensä alle puolessa minuutissa. Asetukset säilyvät. Hätätilaohjaus otetaan käyttöön vasta, jos kellonaikaa ei ole saatu kolmessa minuutissa (siihen asti lähtö on Shellyn oman käynnistysasetuksen *Action on power on* mukaisessa tilassa, ks. [Toiminta sähkökatkon jälkeen](../docs/manual.fi.md#toiminta-sähkökatkon-jälkeen)), koska muuten lähtö kytkeytyisi katkon jälkeen ensin hätätila-asetuksen mukaan ja heti perään hinnan mukaan.
 
 Pidemmässä ajossa laitteen kytkentähistoriaa verrattiin tilasivun laskemaan suunnitelmaan: ne olivat samat.
 
-Kaapeliverkon testissä käynnistysrivin osoite tarkistettiin ajamalla rivin lauseke käynnissä olevassa skriptissä (`Script.Eval`), koska laitteen lokia ei voi lukea jälkikäteen: tulos oli kaapeliliitännän osoite.
+Vain simulaattorissa on testattu:
 
-Vain simulaattorissa on testattu (talviaikaan siirtyminen on todennettu laitteilla viikon ajossa, ks. yllä):
-
-- kesäaikaan siirtymisen päivä hintojen kanssa
 - lämpötila-antureita käyttävät lisäosat oikealla anturilla
 - kolmen tai neljän lähdön laitteet
 

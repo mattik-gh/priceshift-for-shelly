@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Laitetestin kellonsiirtotestien testirajapinta (test/device/fake-elering.js).
  *
  * Testirajapinta on Shelly-skripti, joka vastaa laitteen sisällä Eleringin tavoin. Nämä testit varmistavat
@@ -26,7 +31,7 @@ function start(at, fake, inst = { en: 1, mode: 2, m2: { p: 24, c: 6 } }) {
     priceUrl: fake ? FAKE_URL : null,
     resolution: 60,
     price: (ts, d) => prices[d.getHours()] / 10,
-    kvs: { porssisahko: "[1,'fi',0,0,0,['-'],1,24]", 'porssisahko-1': JSON.stringify(inst) }
+    kvs: { priceshift: "[1,'fi',0,0,0,['-'],1,24]", 'priceshift-1': JSON.stringify(inst) }
   });
   if (fake) {
     sim.runScript(FAKE, 'fake-elering.js');
@@ -69,9 +74,9 @@ describe('kellotestien testirajapinta (test/device/fake-elering.js)', () => {
   }
 
   test('julkaistava skripti hakee Eleringiltä, ja osoite vaihdetaan vain testissä', () => {
-    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'shelly-porssisahko.js'), 'utf8');
+    const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'priceshift.js'), 'utf8');
     assert.equal(src.split(ELERING_URL).length, 2, 'lähdekoodissa Eleringin osoite kerran');
-    const dist = path.join(__dirname, '..', 'dist', 'shelly-porssisahko.js');
+    const dist = path.join(__dirname, '..', 'dist', 'priceshift.js');
     if (fs.existsSync(dist)) {
       const code = fs.readFileSync(dist, 'utf8');
       assert.equal(code.split(ELERING_URL).length, 2, 'koontiversiossa Eleringin osoite kerran');

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Historiasivu (src/statics/tab-history.js): ohjaushistorian purku ja hintahaun virhetilasto
  */
 const { test, describe } = require('node:test');

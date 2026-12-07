@@ -1,5 +1,10 @@
 /**
- * docs/unpack.md: esimerkkifunktiot, joilla ulkoinen ohjelma purkaa hinnat ja historian version 3.4.0 muotoon.
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
+ * docs/unpack.fi.md: esimerkkifunktiot, joilla ulkoinen ohjelma purkaa hinnat ja historian version 3.4.0 muotoon.
  *
  * Funktiot luetaan suoraan dokumentista ja ajetaan skriptin tilavastausta vasten, jotta ne pysyvät
  * yhtäpitävinä skriptin oman laskennan (calcPrices) kanssa.
@@ -13,7 +18,7 @@ const { boot, assertAlive } = require('./helpers');
 
 /** Dokumentin ensimmäinen koodilohko funktioineen */
 function docFunctions() {
-  const md = fs.readFileSync(path.join(__dirname, '..', 'docs', 'unpack.md'), 'utf8');
+  const md = fs.readFileSync(path.join(__dirname, '..', 'docs', 'unpack.fi.md'), 'utf8');
   const code = md.split('```js')[1].split('```')[0];
   const ctx = vm.createContext({ atob: (s) => Buffer.from(s, 'base64').toString('latin1'), Date });
   vm.runInContext(code + '\nthis.unpackPrices = unpackPrices; this.averageRows = averageRows; this.unpackHistory = unpackHistory;', ctx);
@@ -24,7 +29,16 @@ function docFunctions() {
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
-describe('docs/unpack.md: hintojen ja historian purku', () => {
+describe('docs/unpack.md: englanninkielinen versio', () => {
+  test('koodilohkot (funktiot ja käyttö) samat kuin docs/unpack.fi.md:ssä', () => {
+    const blocks = (f) => fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8').split('```js').slice(1).map(b => b.split('```')[0]);
+    const fi = blocks('unpack.fi.md');
+    assert.equal(fi.length, 2);
+    assert.deepEqual(blocks('unpack.md'), fi);
+  });
+});
+
+describe('docs/unpack.fi.md: hintojen ja historian purku', () => {
   const price = (epoch, d) => [3, -1.2, 45.678, 120.5, 0, 7.5][d.getHours() % 6] + d.getMinutes() / 100;
 
   test('unpackPrices antaa jokaiselle jaksolle saman hinnan kuin skriptin calcPrices', () => {
@@ -46,12 +60,31 @@ describe('docs/unpack.md: hintojen ja historian purku', () => {
 
   test('kausisiirto (v10): unpackPrices antaa saman hinnan kuin skripti, kun asetukset annetaan', () => {
     const { unpackPrices } = docFunctions();
-    for (const [start, common] of [['2026-11-03T10:00:00', { tt: 1 }], ['2026-11-08T10:00:00', { tt: 1 }], ['2026-07-07T10:00:00', { tt: 1, ss: 601, se: 831, ds: 6, de: 23 }], ['2026-10-06T10:00:00', { ds: 9, de: 17 }], ['2027-02-15T10:00:00', { tt: 1, ss: 1010, se: 215, ds: 9, de: 14 }], ['2028-02-29T10:00:00', { tt: 1, ss: 810, se: 229, ds: 6, de: 18 }], ['2027-03-01T10:00:00', { tt: 1, ss: 810, se: 229, ds: 6, de: 18 }]]) {
+    for (const [start, common] of [['2026-11-03T10:00:00', { tt: 1 }], ['2026-11-08T10:00:00', { tt: 1 }], ['2026-07-07T10:00:00', { tt: 1, ss: 601, se: 831, ds: 6, de: 23 }], ['2026-10-06T10:00:00', { ds: 9, de: 17 }], ['2027-02-15T10:00:00', { tt: 1, ss: 1010, se: 215, ds: 9, de: 14 }], ['2028-02-29T10:00:00', { tt: 1, ss: 810, se: 229, ds: 6, de: 18 }], ['2027-03-01T10:00:00', { tt: 1, ss: 810, se: 229, ds: 6, de: 18 }],
+      //v11: päivämaksun viikonpäivät (wd)
+      ['2026-11-07T10:00:00', { wd: 62, ds: 6 }], ['2026-11-06T10:00:00', { wd: 62, ds: 6 }], ['2026-11-07T10:00:00', { tt: 1, wd: 62 }], ['2026-11-08T10:00:00', { wd: 1 + 8 }],
+      //v11: talviajan tunnit (bitti 7): kesä, talvi ja kellonsiirtopäivät
+      ['2026-07-07T10:00:00', { wd: 190, ds: 7, de: 23 }], ['2026-11-03T10:00:00', { wd: 190, ds: 7, de: 23 }], ['2026-10-25T10:00:00', { wd: 255, ds: 1, de: 23 }], ['2027-03-28T10:00:00', { wd: 255, ds: 7, de: 23 }],
+      //v11: muiden päivien omat maksut (dw, nw)
+      ['2026-11-07T10:00:00', { wd: 62, dw: 2.2, nw: 0.7 }], ['2026-11-06T10:00:00', { wd: 62, dw: 2.2, nw: 0.7 }], ['2026-10-25T10:00:00', { wd: 190, ds: 1, de: 23, dw: 2.2, nw: 0.7 }]]) {
       const sim = boot({ start, price, common: Object.assign({ vat: 25.5, day: 4.1, night: 2.35 }, common) });
       const raw = sim.get('r=s&i=0').json;
       const rows = unpackPrices(raw.p[0], raw.s.p[0].st, raw.s.p[0].sl, raw.c.vat, raw.c.day, raw.c.night, raw.c);
       const expected = sim.slotRows(0);
       assert.equal(rows.length, expected.length);
+      rows.forEach((r, i) => assert.ok(near(r[1], expected[i][1]), `${start}, jakso ${i}: ${r[1]} vs ${expected[i][1]}`));
+    }
+  });
+
+  test('v11: ilman viikonpäiviä (version 10.0.0 tila) kausisiirto ma-la ja aikasiirto joka päivä', () => {
+    const { unpackPrices } = docFunctions();
+    for (const [start, tt] of [['2026-11-07T10:00:00', 1], ['2026-11-08T10:00:00', 1], ['2026-11-08T10:00:00', 0]]) {
+      const sim = boot({ start, price, common: { vat: 0, day: 4, night: 1, tt } });
+      const raw = sim.get('r=s&i=0').json;
+      const c = Object.assign({}, raw.c);
+      delete c.wd;
+      const rows = unpackPrices(raw.p[0], raw.s.p[0].st, raw.s.p[0].sl, raw.c.vat, raw.c.day, raw.c.night, c);
+      const expected = sim.slotRows(0);
       rows.forEach((r, i) => assert.ok(near(r[1], expected[i][1]), `${start}, jakso ${i}: ${r[1]} vs ${expected[i][1]}`));
     }
   });

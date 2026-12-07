@@ -1,25 +1,239 @@
 /**
+ * PriceShift 11.0.0 - electricity price control for Shelly
+ * https://github.com/mattik-gh/priceshift-for-shelly
+ *
+ * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
+ * Not published or supported by the original author.
  * shelly-porssisahko
- * 
  * (c) Jussi isotalo - http://jisotalo.fi
  * https://github.com/jisotalo/shelly-porssisahko
- * 
- * License: GNU Affero General Public License v3.0 
  *
- * NOTE: This is a modified version (10.0.0) by @mattik-gh, based on version 3.4.0 of the original project.
- * It is not published or supported by the original author.
+ * License: GNU Affero General Public License v3.0
  */
 * {
   box-sizing: border-box;
 }
 
+/* v11: colors as variables - the color scheme (data-th of the page, see index.html) changes only these */
+/* 0 = green (the default) */
+:root {
+  --bg: #2c3e50;
+  --hd: #ecf0f1;
+  --pn: #fff;
+  --tx: #2c3e50;
+  --ac: #1abc9c;
+  --ac2: #16a085;
+  --ln: #000;
+  --dim: #667;
+  --mut: #778;
+  --grd: #e4e4e8;
+  --off: #e9eaee;
+  --sep: #d5d8dc;
+  --ax: #99a;
+  --cur: #2c3e5026;
+  /* header cells of the tables, chart: energy, transfer, control on */
+  --hc: #1abc9c;
+  --htx: #2c3e50;
+  --en: #5b6fd6;
+  --tr: #c3caf1;
+  --on: #16a085;
+  /* text on the tab bar and on the day buttons */
+  --bt: #ecf0f1;
+  /* line of the periods of the cheapest hours in the chart: dark and light part */
+  --pd: #8a90a0;
+  --pl: #b4b9c4;
+  --tip: #2c3e50;
+}
+
+/* 3 = light, and 2 = automatic when the browser or the system uses light mode: tonal colors of Google Material 3 -
+   light grays with a tone of blue (the same family as the blue of the chart), tab bar and header cells light blue */
+/* Contrast (WCAG): text 17:1, dim text 9:1, tab bar 13:1, header cells 13:1, energy 4.4:1 */
+:root[data-th="3"],
+:root[data-th="2"] {
+  --bg: #f8f9ff;
+  --hd: #1a1c20;
+  --pn: #fff;
+  --tx: #1a1c20;
+  --ac: #d6e3ff;
+  --ac2: #c2d3f5;
+  --ln: #c4c6d0;
+  --dim: #44474f;
+  --mut: #44474f;
+  --grd: #e1e2e9;
+  --off: #e1e2e9;
+  --sep: #e1e2e9;
+  --ax: #74777f;
+  --cur: #3f5f911a;
+  --hc: #dde3ef;
+  --htx: #1a1c20;
+  --en: #5878b4;
+  --tr: #bccbe8;
+  --on: #3f5f91;
+  --bt: #1a1c20;
+  --pd: #8a90a0;
+  --pl: #b4b9c4;
+  --tip: #2c3e50;
+}
+
+/* 4 = sand: warm sand and cream, coffee brown tab bar, amber brown chart */
+/* Contrast (WCAG): text 13:1, dim text 6.5:1, tab bar 6:1, header cells 10:1, energy 3.6:1 */
+:root[data-th="4"] {
+  --bg: #f4eee4;
+  --hd: #3b2f25;
+  --pn: #fffdf8;
+  --tx: #3b2f25;
+  --ac: #7a5838;
+  --ac2: #6a4a2e;
+  --ln: #ddd0bd;
+  --dim: #6b5a4a;
+  --mut: #6b5a4a;
+  --grd: #efe6d8;
+  --off: #ebe1d1;
+  --sep: #e6dccb;
+  --ax: #a8987f;
+  --cur: #7a58381a;
+  --hc: #efe4d4;
+  --htx: #3b2f25;
+  --en: #b5793f;
+  --tr: #ead6bd;
+  --on: #7a5838;
+  --bt: #fff8ef;
+  --pd: #a08c74;
+  --pl: #cdbfa9;
+  --tip: #4a3626;
+}
+
+:root[data-th="4"] [style*="green"],
+:root[data-th="3"] [style*="green"],
+:root[data-th="2"] [style*="green"] {
+  color: #107c10 !important;
+}
+
+:root[data-th="4"] [style*="red"],
+:root[data-th="3"] [style*="red"],
+:root[data-th="2"] [style*="red"] {
+  color: #c50f1f !important;
+}
+
+/* Background of the rows of a period on the status page (fixed gray in the script): in the tone of the theme */
+:root[data-th="4"] tr[style*="background"] {
+  background: #f9f4eb !important;
+}
+
+:root[data-th="3"] tr[style*="background"],
+:root[data-th="2"] tr[style*="background"] {
+  background: #f5f6fb !important;
+}
+
+/* 1 = dark, and 2 = automatic when the browser or the system uses dark mode (the same values twice, after the light one) */
+/* Neutral grays of Microsoft Fluent (as in Office and Windows), blue of Fluent in the chart, control on in light gray */
+/* Contrast (WCAG): text 11:1, dim text 7:1, header cells 12:1, chart bars at least 3:1 */
+/* Light text on a dark background looks bolder (and on macOS it is drawn thicker): header cells not pure white,
+   and thinner smoothing of the fonts (macOS and iOS) */
+/* Inline colors of the scripts (on/off texts, background of a row) are made readable with !important */
+:root[data-th="1"] {
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --bg: #141414;
+  --hd: #fff;
+  --pn: #1f1f1f;
+  --tx: #d6d6d6;
+  --ac: #292929;
+  --ac2: #3d3d3d;
+  --ln: #525252;
+  --dim: #adadad;
+  --mut: #adadad;
+  --grd: #333;
+  --off: #333;
+  --sep: #3d3d3d;
+  --ax: #666;
+  --cur: #ffffff1f;
+  --hc: #292929;
+  --htx: #e6e6e6;
+  --en: #479ef5;
+  --tr: #41709c;
+  --on: #d6d6d6;
+  --bt: #fff;
+  --pd: #8a90a0;
+  --pl: #b4b9c4;
+  --tip: #2c3e50;
+}
+
+:root[data-th="1"] [style*="green"],
+:root[data-th="1"] .yn b {
+  color: #2ecc71 !important;
+}
+
+:root[data-th="1"] [style*="red"] {
+  color: #ff6b6b !important;
+}
+
+:root[data-th="1"] #s-cmd[style*="0, 0, 0"],
+:root[data-th="1"] #s-cmd[style*="#000"] {
+  color: var(--tx) !important;
+}
+
+:root[data-th="1"] tr[style*="background"] {
+  background: #2b2b2b !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-th="2"] {
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    --bg: #141414;
+    --hd: #fff;
+    --pn: #1f1f1f;
+    --tx: #d6d6d6;
+    --ac: #292929;
+    --ac2: #3d3d3d;
+    --ln: #525252;
+    --dim: #adadad;
+    --mut: #adadad;
+    --grd: #333;
+    --off: #333;
+    --sep: #3d3d3d;
+    --ax: #666;
+    --cur: #ffffff1f;
+    --hc: #292929;
+    --htx: #e6e6e6;
+    --en: #479ef5;
+    --tr: #41709c;
+    --on: #d6d6d6;
+    --bt: #fff;
+    --pd: #8a90a0;
+    --pl: #b4b9c4;
+    --tip: #2c3e50;
+  }
+
+  :root[data-th="2"] [style*="green"],
+  :root[data-th="2"] .yn b {
+    color: #2ecc71 !important;
+  }
+
+  :root[data-th="2"] [style*="red"] {
+    color: #ff6b6b !important;
+  }
+
+  :root[data-th="2"] #s-cmd[style*="0, 0, 0"],
+  :root[data-th="2"] #s-cmd[style*="#000"] {
+    color: var(--tx) !important;
+  }
+
+  :root[data-th="2"] tr[style*="background"] {
+    background: #2b2b2b !important;
+  }
+}
+
 body,
 a {
-  color: #ecf0f1;
+  color: var(--hd);
 }
 
 body {
-  background: #2c3e50;
+  background: var(--bg);
   line-height: 1.4em;
   font-size: 0.9em;
   font-family: Verdana;
@@ -31,13 +245,16 @@ body {
 
 #title {
   font-size: 1.4em;
-  margin-bottom: 5px;
+  font-weight: bold;
+  margin: 0 0 6px 2px;
 }
 
 #copy {
   font-size: 0.8em;
   align-self: flex-end;
   text-align: right;
+  /* v11: a little away from the right edge */
+  padding-right: 0.5em;
 }
 
 .flx {
@@ -46,7 +263,7 @@ body {
 
 .tabs {
   position: relative;
-  background: #1abc9c;
+  background: var(--ac);
 }
 
 .tabs::before,
@@ -63,6 +280,26 @@ body {
   float: left;
 }
 
+/* v11: price area at the right end of the tab bar - larger than the tabs, so it is not taken for one */
+/* Semibold font of the system (Verdana has only normal and a heavy bold) */
+#src {
+  float: right;
+  line-height: 2.04em;
+  padding: 0 0.75em;
+  font-family: system-ui, sans-serif;
+  font-size: 1.35em;
+  font-weight: 600;
+  color: var(--bt);
+}
+
+#src::before {
+  content: attr(data-l) " ";
+}
+
+#src:empty {
+  display: none;
+}
+
 .ts,
 .h {
   display: none;
@@ -72,7 +309,8 @@ body {
   display: block;
   line-height: 2.75em;
   padding: 0 1.2em;
-  border-right: 2px solid #16a085;
+  border-right: 2px solid var(--ac2);
+  color: var(--bt);
   cursor: pointer;
 }
 
@@ -83,14 +321,14 @@ body {
   top: 2.75em;
   left: 0;
   padding: 1rem;
-  background: #fff;
-  color: #2c3e50;
+  background: var(--pn);
+  color: var(--tx);
   opacity: 0;
 }
 
 .ts:checked+.tab-label {
-  background: #fff;
-  color: #2c3e50;
+  background: var(--pn);
+  color: var(--tx);
   border: 0;
 }
 
@@ -108,7 +346,7 @@ body {
   width: 1.2rem;
   height: 1.2rem;
   border: 0.2rem solid transparent;
-  border-color: #1abc9c;
+  border-color: var(--ac);
   border-top-color: white;
   border-radius: 50%;
   animation: spn 1s linear infinite;
@@ -126,7 +364,8 @@ table.cc>tbody>tr>td:first-child,
 table.sm tr:first-child {
   font-weight: bold;
   vertical-align: top;
-  background: #1abc9c;
+  background: var(--hc);
+  color: var(--htx);
 }
 
 /* Day selection of the status page (today / tomorrow) - same look as the tabs */
@@ -138,15 +377,15 @@ table.sm tr:first-child {
 .ds button {
   font: inherit;
   padding: 0.5em 2em;
-  border: 1px solid #16a085;
-  background: #1abc9c;
-  color: #ecf0f1;
+  border: 1px solid var(--ac2);
+  background: var(--ac);
+  color: var(--bt);
   cursor: pointer;
 }
 
 .ds button.sel {
-  background: #fff;
-  color: #2c3e50;
+  background: var(--pn);
+  color: var(--tx);
   font-weight: bold;
 }
 
@@ -163,7 +402,7 @@ table.sm tr:first-child {
   margin-right: auto;
   font-size: 0.93em;
   font-weight: normal;
-  color: #667;
+  color: var(--dim);
 }
 
 /* Invisible copy of the unit at the right end: legend is then in the middle of the page (same as the day buttons) */
@@ -206,18 +445,18 @@ table.sm tr:first-child {
   height: 0.9em;
   margin-right: 4px;
   vertical-align: -1px;
-  background: #c3caf1;
+  background: var(--tr);
 }
 
 .gl i.e {
-  background: #5b6fd6;
+  background: var(--en);
 }
 
 .gl i.on {
   width: 1.6em;
   height: 0.7em;
   border-radius: 3px;
-  background: #16a085;
+  background: var(--on);
 }
 
 .g {
@@ -226,7 +465,7 @@ table.sm tr:first-child {
   margin-top: 4px;
   font-size: 0.7em;
   line-height: 1;
-  color: #667;
+  color: var(--dim);
 }
 
 .gy,
@@ -249,9 +488,8 @@ table.sm tr:first-child {
   gap: 1px;
   position: relative;
   z-index: 0;
-  overflow: hidden;
-  border-bottom: 1px solid #99a;
-  background: linear-gradient(#e4e4e8 1px, transparent 1px) 0 0/100% 50%;
+  border-bottom: 1px solid var(--ax);
+  background: linear-gradient(var(--grd) 1px, transparent 1px) 0 0/100% 50%;
 }
 
 .gb i {
@@ -259,7 +497,7 @@ table.sm tr:first-child {
   min-width: 1px;
   position: relative;
   /* From bottom: transfer fee, gap and energy */
-  background: linear-gradient(0deg, #c3caf1 var(--f), #fff var(--f), #fff calc(var(--f) + 2px), #5b6fd6 calc(var(--f) + 2px));
+  background: linear-gradient(0deg, var(--tr) var(--f), var(--pn) var(--f), var(--pn) calc(var(--f) + 2px), var(--en) calc(var(--f) + 2px));
 }
 
 /* Current time: a light band behind the bar from top to bottom */
@@ -270,17 +508,19 @@ table.sm tr:first-child {
   bottom: 0;
   left: -2px;
   right: -2px;
-  height: 300px;
-  background: #2c3e5026;
+  /* v11: exactly the height of the chart (.g) - the chart no longer hides overflow, so the tooltips can show */
+  height: 220px;
+  background: var(--cur);
 }
 
 .gb i:hover {
-  opacity: 0.6;
+  /* v11: lighter by a white layer (opacity would fade the tooltip too) */
+  box-shadow: inset 0 0 0 999px #fff6;
 }
 
 /* Control strip below the bars: green when the control is on (l / r = rounded start / end of an on period) */
 /* Periods of the cheapest hours: a thin line between the bars and the control strip (dark and light by turns) */
-/* The line is 4 px: 2 px gap to the bars and 1 px gap to the control strip (tooltip opens also from the gaps) */
+/* The line is 5 px: 2 px gap to the bars and 1 px gap to the control strip (tooltip opens also from the gaps) */
 .gp {
   display: flex;
   margin-left: 2.2em;
@@ -290,24 +530,25 @@ table.sm tr:first-child {
 .gp i {
   flex: 1;
   box-sizing: border-box;
-  height: 7px;
+  height: 8px;
   padding: 2px 0 1px;
   background-clip: content-box;
 }
 
 .gp i.d {
-  background-color: #8a90a0;
+  background-color: var(--pd);
 }
 
 .gp i.l {
-  background-color: #b4b9c4;
+  background-color: var(--pl);
 }
 
 .gs {
   display: flex;
   gap: 1px;
   height: 9px;
-  margin: 4px 0 0 2.2em;
+  /* v11: 2 px gap to the bars without the line of the periods (before: 4 px) */
+  margin: 2px 0 0 2.2em;
   font-size: 0.7em;
 }
 
@@ -319,13 +560,13 @@ table.sm tr:first-child {
 .gs i {
   flex: 1;
   min-width: 1px;
-  background: #e9eaee;
+  background: var(--off);
 }
 
 .gs i.on {
-  background: #16a085;
+  background: var(--on);
   /* Fills the gap to the next one, so an on period is one continuous bar */
-  box-shadow: 1px 0 #16a085;
+  box-shadow: 1px 0 var(--on);
 }
 
 .gs i.on.r {
@@ -348,7 +589,7 @@ table.sm tr:first-child {
   margin: 3px 0 0 2.2em;
   font-size: 0.7em;
   line-height: 1;
-  color: #667;
+  color: var(--dim);
 }
 
 .flx-mob-col {
@@ -360,6 +601,7 @@ table.sm tr:first-child {
     font-size: 0.6em;
     text-align: left;
     margin-top: -8px;
+    padding-right: 0;
   }
 
   /* v10: language links are larger on a phone and have room around them, so they are easy to tap */
@@ -368,6 +610,16 @@ table.sm tr:first-child {
     display: inline-block;
     padding: 6px 8px;
     font-size: 1.9em;
+  }
+
+  /* Only the code of the area (the tabs take the room) */
+  #src {
+    font-size: 1em;
+    line-height: 2.75em;
+  }
+
+  #src::before {
+    content: none;
   }
 
   .top {
@@ -391,7 +643,7 @@ table.sm tr:first-child {
   }
 
   table.m tr:first-child {
-    border-top: 1px black solid;
+    border-top: 1px var(--ln) solid;
   }
 
   .flx-mob-col {
@@ -410,7 +662,7 @@ table {
 }
 
 td {
-  border: 1px black solid;
+  border: 1px var(--ln) solid;
   padding: 5px;
 }
 
@@ -421,6 +673,18 @@ td {
 .fit {
   width: 1%;
   white-space: nowrap;
+}
+
+/* v11: control column of the status table (before: inline styles in tab-status.js) */
+#s-pa td>span:first-child,
+#s-pb td>span:first-child {
+  display: inline-block;
+  width: 1em;
+}
+
+#s-pa span+span,
+#s-pb span+span {
+  position: absolute;
 }
 
 .w180 {
@@ -475,13 +739,15 @@ summary {
 #s-v {
   margin-top: 12px;
   padding-top: 6px;
-  border-top: 1px solid #d5d8dc;
+  border-top: 1px solid var(--sep);
   font-size: 0.8em;
-  color: #778;
+  color: var(--mut);
 }
 
 /* End of a footer row is kept together: on a narrow page the row wraps before it */
-#s-v span {
+/* v11: also the time of the prices in the state text (before: rows of equal length with text-wrap: balance) */
+#s-v span,
+#s-info span {
   display: inline-block;
 }
 
@@ -496,7 +762,55 @@ summary {
   }
 }
 
-/* v10: rows of the state text of the status page are made about equally long on a narrow page (if the browser can) */
-#s-info {
-  text-wrap: balance;
+/* v11: chart tooltips shown at once next to the target (also by tapping on a touch screen) */
+/* Above the target, from its left edge; near the right edge from its right edge so it stays on the page */
+.g i,
+.gp i,
+.gs i {
+  position: relative;
+  cursor: pointer;
+}
+
+[data-t]:hover::after {
+  content: attr(data-t);
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 4px);
+  left: 0;
+  padding: 4px 6px;
+  border-radius: 3px;
+  background: var(--tip);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  font-style: normal;
+  white-space: pre;
+  pointer-events: none;
+}
+
+i:nth-last-child(-n+8)[data-t]:hover::after,
+:has(>i:nth-child(30))>i:nth-last-child(-n+17)[data-t]:hover::after,
+:has(>i:nth-child(60))>i:nth-last-child(-n+34)[data-t]:hover::after {
+  left: auto;
+  right: 0;
+}
+
+/* v11: fields of a column with the same width (the longest option in Finnish fits), and the address of the proxy
+   across the whole cell (the same space on both sides) */
+#n,
+#mode {
+  width: 12.5em;
+  box-sizing: border-box;
+}
+
+#outs,
+#oc,
+#q {
+  width: 9.5em;
+  box-sizing: border-box;
+}
+
+#px {
+  width: 100%;
+  box-sizing: border-box;
 }

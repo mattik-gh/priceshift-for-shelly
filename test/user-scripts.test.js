@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Käyttäjäskriptien rajapinnan (USER_CONFIG, USER_OVERRIDE, USER_LOOP) testit.
  *
  * Mukana tulevien lisäosien (src/after-build/) testit ovat hakemistossa test/addons/,
@@ -39,6 +44,32 @@ describe('käyttäjäskriptien rajapinta', () => {
 
     assert.equal(sim.evaluate('calls'), 3);
     assert.equal(sim.relays[0], true);
+  });
+
+  test('v11: USER_OVERRIDE callback(-1) ohittaa ajon: lähtöön ei kosketa, ei historiariviä, seuraava ajo normaalissa tahdissa', () => {
+    const sim = boot({
+      start: '2026-11-07T10:00:00',
+      inst: { mode: 0, m0: { c: 1 } },
+      user: 'let calls = 0; let skip = true; function USER_OVERRIDE(inst, cmd, callback) { calls++; _.si[inst].str = skip ? "Ei käytössä viikonloppuna" : ""; callback(skip ? -1 : cmd); }'
+    });
+    sim.settle(60000);
+
+    assert.equal(sim.relays[0], undefined, 'logiikka sanoo päälle, mutta lähtöön ei kirjoiteta lainkaan');
+    assert.equal(sim.evaluate('calls'), 1, 'ei ajeta heti uudelleen (vrt. null)');
+    const si = sim.status(0).si;
+    assert.equal(si.st, 12);
+    assert.equal(si.str, 'Ei käytössä viikonloppuna', 'lisäosan selite tilasivulle');
+    assert.ok(si.chkTs > 0, 'tarkistusaika päivitetty');
+    assert.equal(sim.history(0).length, 0, 'ei historiariviä');
+
+    //Seuraava tunti: logiikka ajetaan normaalisti uudelleen, ja ohituksen päätyttyä lähtö asetetaan
+    sim.evaluate('(skip = false, 0)');
+    sim.advanceTo('2026-11-07T11:00:30');
+    sim.settle();
+    assertAlive(sim);
+    assert.equal(sim.evaluate('calls'), 2);
+    assert.equal(sim.relays[0], true);
+    assert.equal(sim.history(0).length, 1);
   });
 
   test('USER_OVERRIDE voi vastata viiveellä', () => {

@@ -1,4 +1,9 @@
 /**
+ * (c) mattik-gh - https://github.com/mattik-gh
+ * License: GNU Affero General Public License v3.0
+ * Tests of PriceShift by @mattik-gh (not part of the original project shelly-porssisahko by Jussi Isotalo)
+ */
+/**
  * Laitetesti: ajaa skriptin oikeassa Shelly-laitteessa ja tarkistaa perustoiminnot.
  *
  * Täydentää simulaattoritestejä asioilla, joita simulaattori ei näe: laitteen muisti,
@@ -10,13 +15,13 @@
  * Käyttö:
  *   node test/device/run.js <laitteen osoite> [valinnat]
  *
- *   --file <polku>   ladattava skripti (oletus dist/shelly-porssisahko.js, tee ensin npm run build)
+ *   --file <polku>   ladattava skripti (oletus dist/priceshift.js, tee ensin npm run build)
  *   --clock          ajaa myös kellotestit (siirtää laitteen kelloa, kestää noin 3 min)
  *   --clock-only     ajaa vain käynnistyksen ja kellotestit
- *   --addon <nimi>   testaa lisäosaversion (dist/shelly-porssisahko-<nimi>.js) pääskriptin sijaan:
- *                    addon-temp, addon-temp-hours, ht-sensor-temp, open-meteo-api tai 1-instance-no-history
- *                    Lopuksi laitteeseen palautetaan tavallinen skripti (--file tai dist/shelly-porssisahko.js)
- *   --fresh          uusi asennus: poistaa ensin pörssisähkön skriptin ja kaikki asetukset (myös version 3.x),
+ *   --addon <nimi>   testaa lisäosaversion (dist/addons/priceshift-<nimi>.js) pääskriptin sijaan:
+ *                    addon-temperature, addon-temperature-hours, ht-sensor-temperature, open-meteo-api, schedule tai 1-instance-no-history
+ *                    Lopuksi laitteeseen palautetaan tavallinen skripti (--file tai dist/priceshift.js)
+ *   --fresh          uusi asennus: poistaa ensin pörssisähkön kaikki asetukset (myös version 3.x) ja korvaa skriptin,
  *                    ja tarkistaa, että tyhjään laitteeseen luodaan oletusasetukset
  *   --upgrade        päivitys: asentaa ensin alkuperäisen version 3.4.0 (test/fixtures) ja sille asetukset,
  *                    päivittää version 10 ja tarkistaa, että asetukset siirtyvät ja ohjaus toimii niillä
@@ -25,8 +30,13 @@
  *   --dst            kellonsiirtotestit testirajapinnalla (kestää noin 12 min): asentaa toiseksi skriptiksi
  *                    test/device/fake-elering.js, joka vastaa Eleringin tavoin, ja lataa pääskriptistä kopion,
  *                    jossa hakuosoite on vaihdettu siihen. Kello siirretään seuraaviin kellonsiirtopäiviin, ja laitetta
- *                    verrataan simulaattoriin samoilla asetuksilla ja hinnoilla. Lopuksi testirajapinta poistetaan ja
+ *                    verrataan simulaattoriin samoilla asetuksilla ja hinnoilla. Lopuksi testirajapinta pysäytetään (jää laitteeseen) ja
  *                    tavallinen skripti palautetaan (julkaistavaa tiedostoa ei muuteta). Ei yhdessä muiden valintojen kanssa
+ *   --proxy <osoite> oma hintaproxy (v11): pääskripti hakee hinnat proxylta, esim. http://192.168.1.51/script/1/prices
+ *                    Tarkistaa osoitteen tarkistuksen (r=t), pakatut hinnat (samat kuin proxyn vastauksessa), hintalähteen ja
+ *                    kellojen eron tilassa, muistin, toiminnan kun proxy ei vastaa ja kelpaamattoman osoitteen (ei pyyntöjä).
+ *                    Proxy (dist/proxy/proxy-nordpool.js) asennetaan toiseen laitteeseen etukäteen.
+ *                    Ei yhdessä muiden valintojen kanssa (paitsi --yes). Asetukset palautetaan lopuksi
  *   --yes            ei kysy vahvistusta (automaattiseen ajoon)
  *
  * Esimerkki:
@@ -45,11 +55,11 @@ const { uiShared } = require('../sim/ui-shared.js');
 const readline = require('node:readline');
 
 const ROOT = path.join(__dirname, '..', '..');
-const NAME = 'shelly-porssisahko.js';
+const NAME = 'priceshift.js';
 const args = process.argv.slice(2);
-const HOST = args.find((a, i) => !a.startsWith('--') && !['--file', '--addon'].includes(args[i - 1]));
+const HOST = args.find((a, i) => !a.startsWith('--') && !['--file', '--addon', '--proxy'].includes(args[i - 1]));
 const ADDON = args.includes('--addon') ? args[args.indexOf('--addon') + 1] : null;
-const ADDON_FILE = ADDON ? path.join(ROOT, 'dist', `shelly-porssisahko-${ADDON}.js`) : null;
+const ADDON_FILE = ADDON ? path.join(ROOT, 'dist', 'addons', `priceshift-${ADDON}.js`) : null;
 const FILE = args.includes('--file') ? args[args.indexOf('--file') + 1] : path.join(ROOT, 'dist', NAME);
 const CLOCK_ONLY = args.includes('--clock-only');
 const CLOCK = args.includes('--clock') || CLOCK_ONLY;
@@ -62,6 +72,14 @@ const DST = args.includes('--dst');
 const FAKE_FILE = path.join(__dirname, 'fake-elering.js');
 const FAKE_NAME = 'elering-testirajapinta';
 let fakeId = null;
+
+/** Oman hintaproxyn osoite (valinta --proxy) */
+const PROXY = args.includes('--proxy') ? args[args.indexOf('--proxy') + 1] : null;
+
+if (PROXY && (ADDON || FRESH || UPGRADE || CLOCK || DST)) {
+  console.error('Valintaa --proxy ei voi käyttää muiden testivalintojen kanssa');
+  process.exit(1);
+}
 
 if (DST && (ADDON || FRESH || UPGRADE || CLOCK)) {
   console.error('Valintaa --dst ei voi käyttää muiden testivalintojen kanssa');
@@ -173,9 +191,11 @@ function note(text) {
 //-------------------------------------------------------------------------
 // Laitteen tila ja asetukset
 //-------------------------------------------------------------------------
-//Asetukset ovat KVS:ssä arvojen listana avaimissa porssisahko ja porssisahko-1... (ks. pack() skriptissä)
+//Asetukset ovat KVS:ssä arvojen listana avaimissa priceshift ja priceshift-1... (ks. pack() skriptissä)
 //Version 3.x avaimiin (porssi...) skripti ei kirjoita, joten niitä ei tarvitse varmuuskopioida
-const KEYS = ['porssisahko', 'porssisahko-1', 'porssisahko-2', 'porssisahko-3'];
+//v11: myös ulkoisten osien asetukset (oman hintaproxyn osoite)
+//v11: myös neljäs ohjaus (priceshift-4)
+const KEYS = ['priceshift', 'priceshift-1', 'priceshift-2', 'priceshift-3', 'priceshift-4', 'priceshift-ext'];
 //Version 3.x avaimet: valinnat --fresh ja --upgrade poistavat ja kirjoittavat myös niitä
 const OLD_KEYS = ['porssi', 'porssi-1', 'porssi-2', 'porssi-3'];
 const BACKUP_KEYS = FRESH || UPGRADE ? KEYS.concat(OLD_KEYS) : KEYS;
@@ -187,9 +207,20 @@ async function kvsGet(key) {
   try { return (await rpc('KVS.Get', { key })).value; } catch (e) { return null; }
 }
 
+/**
+ * v11: lähdön tila ja ohjaus: rele (switch:N) tai virtuaalikytkin (lähtö 6000 + N = boolean:N, esim. Shelly The Pill ilman releitä)
+ */
+async function outGet(id) {
+  return id >= 6000 ? (await rpc('Boolean.GetStatus', { id: id - 6000 })).value : (await rpc('Switch.GetStatus', { id })).output;
+}
+
+async function outSet(id, on) {
+  return id >= 6000 ? rpc('Boolean.Set', { id: id - 6000, value: on }) : rpc('Switch.Set', { id, on });
+}
+
 async function relays() {
   const res = [];
-  for (const id of switches) res.push((await rpc('Switch.GetStatus', { id })).output ? 1 : 0);
+  for (const id of switches) res.push((await outGet(id)) ? 1 : 0);
   return res.join('');
 }
 
@@ -207,7 +238,7 @@ async function cfg(inst, patch) {
   const c = JSON.parse(JSON.stringify(DEF));
   for (const k in patch) c[k] = (typeof patch[k] === 'object' && !Array.isArray(patch[k])) ? Object.assign({}, c[k], patch[k]) : patch[k];
   const before = (await state(inst)).si;
-  await rpc('KVS.Set', { key: `porssisahko-${inst + 1}`, value: kvsPack(inst, c) });
+  await rpc('KVS.Set', { key: `priceshift-${inst + 1}`, value: kvsPack(inst, c) });
   const res = await get(`r=r&i=${inst}`);
   if (res.status !== 204) throw new Error(`asetusten latauspyyntö: ${res.status}`);
 
@@ -219,8 +250,8 @@ async function cfg(inst, patch) {
 }
 
 async function common(patch) {
-  const c = Object.assign(kvsUnpack(-1, await kvsGet('porssisahko')), patch);
-  await rpc('KVS.Set', { key: 'porssisahko', value: kvsPack(-1, c) });
+  const c = Object.assign(kvsUnpack(-1, await kvsGet('priceshift')), patch);
+  await rpc('KVS.Set', { key: 'priceshift', value: kvsPack(-1, c) });
   await get('r=r');
   await waitFor(() => state(0), st => Object.keys(patch).every(k => JSON.stringify(st.c[k]) === JSON.stringify(patch[k])), 15000, 400);
   await sleep(1500);
@@ -249,14 +280,20 @@ function plan(st) {
 //-------------------------------------------------------------------------
 // Testit
 //-------------------------------------------------------------------------
-/** Korvaa laitteen pörssisähköskriptin annetulla koodilla ja käynnistää sen */
+/**
+ * Korvaa laitteen pörssisähköskriptin annetulla koodilla ja käynnistää sen
+ * v11: olemassa olevan skriptin koodi kirjoitetaan yli (ensimmäinen pala korvaa koodin), skriptiä ei poisteta:
+ * Script.Delete kaataa laitteen, jos siinä on virtuaalikomponentteja (laiteohjelmistot 2.0.1-2.0.3, ks. test/README.md)
+ */
 async function uploadCode(code) {
-  for (const s of (await rpc('Script.List')).scripts.filter(s => s.name === NAME)) {
-    if (s.running) await rpc('Script.Stop', { id: s.id });
-    await rpc('Script.Delete', { id: s.id });
-  }
+  const old = (await rpc('Script.List')).scripts.find(s => s.name === NAME);
 
-  scriptId = (await rpc('Script.Create', { name: NAME })).id;
+  if (old) {
+    if (old.running) await rpc('Script.Stop', { id: old.id });
+    scriptId = old.id;
+  } else {
+    scriptId = (await rpc('Script.Create', { name: NAME })).id;
+  }
   for (let pos = 0; pos < code.length; pos += 1024) {
     await rpc('Script.PutCode', { id: scriptId, code: code.substring(pos, pos + 1024), append: pos > 0 });
   }
@@ -322,8 +359,8 @@ async function testFresh() {
   check('ohjauksen #1 asetukset ovat oletusarvot', JSON.stringify(st.ci) === JSON.stringify(DEF), JSON.stringify(st.ci));
   const v = {};
   for (const key of KEYS.concat(OLD_KEYS)) v[key] = await kvsGet(key);
-  check('yleiset asetukset ja ohjaus #1 tallennettu', [v['porssisahko'], v['porssisahko-1']].every(x => typeof x === 'string' && x.startsWith('[1,')));
-  check('ohjauksille #2 ja #3 ei luotu asetuksia', v['porssisahko-2'] === null && v['porssisahko-3'] === null);
+  check('yleiset asetukset ja ohjaus #1 tallennettu', [v['priceshift'], v['priceshift-1']].every(x => typeof x === 'string' && x.startsWith('[1,')));
+  check('ohjauksille #2 ja #3 ei luotu asetuksia', v['priceshift-2'] === null && v['priceshift-3'] === null);
   check('version 3.x avaimiin ei kirjoitettu', OLD_KEYS.every(k => v[k] === null));
 }
 
@@ -390,7 +427,7 @@ async function testUpgrade(stored) {
     const v = await kvsGet(KEYS[i + 1]);
     check(`ohjaus #${i + 1} tallennettu uuteen avaimeen`, typeof v === 'string' && v.startsWith('[1,') && JSON.stringify(kvsUnpack(i, v)) === JSON.stringify(ci), v);
   }
-  check('yleiset asetukset tallennettu uuteen avaimeen', JSON.stringify(kvsUnpack(-1, await kvsGet('porssisahko'))) === JSON.stringify(c));
+  check('yleiset asetukset tallennettu uuteen avaimeen', JSON.stringify(kvsUnpack(-1, await kvsGet('priceshift'))) === JSON.stringify(c));
 
   //Ohjaus toimii siirretyillä asetuksilla
   for (let i = 0; i < 2; i++) {
@@ -403,7 +440,7 @@ async function testUpgrade(stored) {
 
   //Tallennus menee uuteen avaimeen
   const res = await get('r=w&i=0&m2.c=4');
-  const saved = await waitFor(() => kvsGet('porssisahko-1'), v => v && kvsUnpack(0, v).m2.c === 4, 15000, 1000);
+  const saved = await waitFor(() => kvsGet('priceshift-1'), v => v && kvsUnpack(0, v).m2.c === 4, 15000, 1000);
   check('asetuksen muutos tallentuu uuteen avaimeen', res.status === 204 && !!saved, `vastaus ${res.status}`);
 
   let same = true;
@@ -443,7 +480,7 @@ async function testPages() {
 
 async function testConfig() {
   section('Asetusten tallennus ja lataus');
-  const orig = kvsUnpack(-1, await kvsGet('porssisahko'));
+  const orig = kvsUnpack(-1, await kvsGet('priceshift'));
 
   //Asetusten lataus hintojen ollessa muistissa (Gen 2:ssa tämä kaatoi skriptin: liian syvä kutsupino)
   await common({ vat: 10, day: 3, night: 1 });
@@ -469,8 +506,8 @@ async function testConfig() {
   await common({ cnt: 3 });
 
   //Virheelliset asetukset eivät saa pysäyttää skriptiä
-  const good = kvsUnpack(0, await kvsGet('porssisahko-1'));
-  await rpc('KVS.Set', { key: 'porssisahko-1', value: '[1,1,0,[1]' });
+  const good = kvsUnpack(0, await kvsGet('priceshift-1'));
+  await rpc('KVS.Set', { key: 'priceshift-1', value: '[1,1,0,[1]' });
   await get('r=r&i=0');
   await sleep(4000);
   check('rikkinäinen JSON asetuksissa: skripti käynnissä', (await scriptStatus()).running === true);
@@ -481,13 +518,13 @@ async function testConfig() {
   const bad = JSON.parse(kvsSwap(kvsPack(0, good)));
   bad[5] = null;
   bad[8] = 5;
-  await rpc('KVS.Set', { key: 'porssisahko-1', value: kvsSwap(JSON.stringify(bad)) });
+  await rpc('KVS.Set', { key: 'priceshift-1', value: kvsSwap(JSON.stringify(bad)) });
   await get('r=r&i=0');
   await sleep(4000);
   st = await state(0);
   check('väärän tyyppiset arvot (o, m2) korvataan', (await scriptStatus()).running === true && Array.isArray(st.ci.o) && typeof st.ci.m2 === 'object' && st.ci.m2 !== null, `o ${JSON.stringify(st.ci.o)}`);
 
-  await rpc('KVS.Set', { key: 'porssisahko-1', value: kvsPack(0, Object.assign({}, good, { mode: 2, en: 1, o: [], m2: Object.assign({}, DEF.m2, { p: 0, c: 2 }) })) });
+  await rpc('KVS.Set', { key: 'priceshift-1', value: kvsPack(0, Object.assign({}, good, { mode: 2, en: 1, o: [], m2: Object.assign({}, DEF.m2, { p: 0, c: 2 }) })) });
   await get('r=r&i=0');
   await sleep(5000);
   st = await state(0);
@@ -502,7 +539,7 @@ async function testRelays() {
   const insts = Math.min(3, switches.length);
   const outs = switches.slice(0, 4);
 
-  for (const id of switches) await rpc('Switch.Set', { id, on: false });
+  for (const id of switches) await outSet(id, false);
 
   await cfg(0, { en: 1, mode: 0, m0: { c: 1 }, o: [a] });
   await expectRelays(`käsiohjaus päälle, lähtö ${a}`, on(a));
@@ -540,7 +577,7 @@ async function testRelays() {
 
     for (let i = insts - 1; i >= 1; i--) {
       await cfg(i, { en: 0 });
-      await rpc('Switch.Set', { id: switches[i], on: false });
+      await outSet(switches[i], false);
     }
     await cfg(0, { en: 1, mode: 0, m0: { c: 0 }, o: [a] });
     await expectRelays('muut ohjaukset pois käytöstä, kaikki lähdöt pois', on());
@@ -558,7 +595,7 @@ async function testRelays() {
   //Lähdön ohjaustapa
   await cfg(0, { en: 1, mode: 0, m0: { c: 0 }, o: [a], oc: 1 });
   await expectRelays('ohjaus pois', on());
-  await rpc('Switch.Set', { id: a, on: true });
+  await outSet(a, true);
   await get('r=r&i=0');
   await sleep(5000);
   check('"vain muuttuessa": käsin kytketty rele jää päälle', (await relays()) === on(a));
@@ -579,7 +616,7 @@ async function testRelays() {
   check('viimeisimmän rivin aika on nykyhetki', Math.abs(last - Date.now() / 1000) < 180, fmt(last));
 
   //Tyhjä lähtölista
-  await rpc('Switch.Set', { id: a, on: false });
+  await outSet(a, false);
   await cfg(0, { en: 1, mode: 0, m0: { c: 1 }, o: [] });
   await sleep(3000);
   st = await state(0);
@@ -623,12 +660,90 @@ async function testPrices() {
   await cfg(0, { en: 0 });
 }
 
+//-------------------------------------------------------------------------
+// Oma hintaproxy (valinta --proxy)
+//-------------------------------------------------------------------------
+/** Kirjoittaa proxyn osoitteen (priceshift-ext) ja pyytää skriptiä lataamaan asetukset */
+async function proxyAddress(url) {
+  await rpc('KVS.Set', { key: 'priceshift-ext', value: `[1,'${url}']` });
+  await get('r=r');
+}
+
+async function testProxy() {
+  section(`Oma hintaproxy (${PROXY})`);
+  const errors = (await state(0)).s.errTot;
+
+  //Osoitteen tarkistus (r=t): laite hakee proxylta tämän päivän hinnat, tulos tilaan
+  const t = await get(`r=t&u=${PROXY}`);
+  let st = await waitFor(() => state(0), x => x.s.tr !== -1, 20000, 500);
+  check('osoitteen tarkistus (r=t)', t.status === 204 && st && st.s.tr >= 92 && st.s.tr <= 100, st ? `tulos ${st.s.tr}` : 'ei tulosta');
+  check('kellojen ero proxyyn alle 60 s', st && Math.abs(st.s.pd) < 60, st ? `${st.s.pd} s` : '');
+
+  //Hinnat proxylta: ensin Elering (laite voi olla jo valmiiksi proxyn käytössä), sitten maa px ja osoite kuten käyttäjä tekee
+  await common({ g: 'fi' });
+  await waitFor(() => state(0), x => x.s.p[0].ts > 0, 60000, 1000);
+  await proxyAddress(PROXY);
+  await common({ g: 'px' });
+  //Maan vaihto nollaa hintojen ajan, joten ensimmäinen aika on proxylta haettujen hintojen. Aika on se, jolloin proxy haki
+  //ne lähteestä (ei laitteen hakuhetki), joten se voi olla testin alkua aiemmin. Pakattu vastaus tunnistetaan koosta
+  st = await waitFor(() => state(0), x => x.s.p[0].ts > 0 && x.s.fB > 0 && x.s.fB < 1000, 60000, 1000);
+  check('pääskripti hakee hinnat proxylta', !!st && st.s.pe === 0, st ? `proxy haki ne lähteestä ${new Date(st.s.p[0].ts * 1000).toLocaleString('fi-FI')}` : 'ei hintoja');
+  if (!st) return;
+  check('pakattu vastaus (pieni)', st.s.fB > 0 && st.s.fB < 1000, `vastaus ${st.s.fB} merkkiä, otsakkeet ${st.s.fH}`);
+  check('hintalähde tilassa', /\S/.test(st.s.ps), `"${st.s.ps}"`);
+
+  //Samat hinnat kuin proxyn pakatussa vastauksessa samalle päivälle (Shelly-proxy antaa vain pakattua muotoa, ei CSV:tä eikä JSONia)
+  const d = new Date(st.s.p[0].st * 1000 + 43200000);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const off = -d.getTimezoneOffset() / 60;
+  const packed = (await (await fetch(`${PROXY}${PROXY.includes('?') ? '&' : '?'}fields=px&f=p&start=${day}T00:00:00%2b0${off}:00&end=${day}T23:59:59%2b0${off}:00`)).text()).split(';');
+  const theirs = packed.length >= 7 ? unpack(packed[6]) : [];
+  const mine = unpack(st.p[0]);
+  const same = theirs.length === mine.length && Number(packed[4]) === st.s.p[0].st && Number(packed[5]) === st.s.p[0].sl && theirs.every((v, i) => v === mine[i]);
+  check('hinnat samat kuin proxyn pakatussa vastauksessa', same, `${mine.length} hintaa, proxylla ${theirs.length}`);
+
+  check('ei uusia virheitä', st.s.errTot === errors, `errTot ${st.s.errTot}`);
+
+  //Muisti: skripti käynnistetään uudelleen, jolloin huippu nollautuu ja ensimmäinen haku on proxylta
+  //(huippu kattaa koko käynnistyksen jälkeisen ajan, myös testin alun Eleringin haun)
+  await rpc('Script.Stop', { id: scriptId });
+  await rpc('Script.Start', { id: scriptId });
+  st = await waitFor(() => state(0), x => x.s.p[0].ts > 0 && x.s.fPk > 0, 60000, 1000);
+  const m = await scriptStatus();
+  check('muisti: hintahaun huippu proxylta', !!st && st.s.fPk < 14000, st ? `fPk ${st.s.fPk} (Eleringillä noin 18 500), levossa ${m.mem_used}` : 'ei hintoja');
+  const errors2 = st ? st.s.errTot : 0;
+
+  //Proxy ei vastaa (väärä polku): virhe lasketaan, skripti jatkaa, hintalähde ei ole virheellinen
+  await proxyAddress(PROXY.replace(/\/[^/?]*(\?.*)?$/, '/ei-ole'));
+  st = await waitFor(() => state(0), x => x.s.errTot > errors2, 30000, 1000);
+  const m2 = await scriptStatus();
+  check('proxy ei vastaa: virhe, skripti jatkaa', !!st && st.s.pe === 0 && m2.running, st ? `errTot ${st.s.errTot}, viimeisin ${st.s.errN} virhettä` : 'ei virhettä');
+
+  //Kelpaamaton osoite: ei pyyntöjä, hintalähde virheellinen
+  await proxyAddress('ftp://x');
+  st = await waitFor(() => state(0), x => x.s.pe === 1, 20000, 1000);
+  const e1 = st ? st.s.errTot : -1;
+  await sleep(12000);
+  st = await state(0);
+  check('kelpaamaton osoite: hintalähde ei kelpaa, ei pyyntöjä', st.s.pe === 1 && st.s.errTot === e1, `pe ${st.s.pe}, errTot ${e1} -> ${st.s.errTot}`);
+}
+
 async function testClock() {
   section('Kellotestit (laitteen kelloa siirretään)');
   const a = switches[0];
   const setTime = (date) => rpc('Sys.SetTime', { unixtime: Math.floor(date.getTime() / 1000) });
   const today = new Date();
   const at = (days, h, m, s) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, h, m, s);
+
+  //Kellonajat lasketaan tämän koneen aikavyöhykkeellä, joten laitteen aikavyöhykkeen pitää olla sama (UTC-ero nyt ja huomenna).
+  //Muuten keskiyö ja vartin vaihde osuvat laitteella eri hetkeen, ja tarkistukset epäonnistuisivat harhaanjohtavasti
+  const devTz = ((await rpc('Sys.GetConfig')).location || {}).tz;
+  const hostTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = (tz, d) => Math.round((new Date(d.toLocaleString('en-US', { timeZone: tz })) - new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }))) / 60000);
+  const sameTz = !!devTz && [today, at(1, 12, 0, 0)].every(d => offset(devTz, d) === offset(hostTz, d));
+  if (!check('aikavyöhyke sama laitteella ja testikoneella', sameTz, `laite ${devTz}, kone ${hostTz}`)) {
+    return;
+  }
 
   try {
     await cfg(0, { en: 1, mode: 1, m1: { l: 999 }, o: [a] });
@@ -685,21 +800,26 @@ async function testClock() {
 //-------------------------------------------------------------------------
 // Kellonsiirrot testirajapinnalla (valinta --dst)
 //-------------------------------------------------------------------------
-/** Asentaa testirajapinnan toiseksi skriptiksi (ei käynnisty laitteen käynnistyessä) */
+/** Asentaa testirajapinnan toiseksi skriptiksi (ei käynnisty laitteen käynnistyessä) - aiempi kopio kirjoitetaan yli */
 async function installFake() {
   await removeFake();
   const code = fs.readFileSync(FAKE_FILE, 'utf8');
-  fakeId = (await rpc('Script.Create', { name: FAKE_NAME })).id;
+  const old = (await rpc('Script.List')).scripts.find(s => s.name === FAKE_NAME);
+  fakeId = old ? old.id : (await rpc('Script.Create', { name: FAKE_NAME })).id;
   for (let pos = 0; pos < code.length; pos += 1024) {
     await rpc('Script.PutCode', { id: fakeId, code: code.substring(pos, pos + 1024), append: pos > 0 });
   }
   await rpc('Script.Start', { id: fakeId });
 }
 
+/**
+ * Pysäyttää testirajapinnan. v11: skriptiä ei poisteta (Script.Delete kaataa laitteen, jos siinä on virtuaalikomponentteja),
+ * vaan se jää laitteeseen pysäytettynä eikä käynnisty laitteen käynnistyessä. Seuraava ajo kirjoittaa sen yli
+ */
 async function removeFake() {
   for (const s of (await rpc('Script.List')).scripts.filter(s => s.name === FAKE_NAME)) {
     if (s.running) await rpc('Script.Stop', { id: s.id });
-    await rpc('Script.Delete', { id: s.id });
+    await rpc('Script.SetConfig', { id: s.id, config: { enable: false } });
   }
 }
 
@@ -719,7 +839,7 @@ function simulate(c, ci, startMs, untilS) {
     start: startMs,
     mac: info.mac,
     priceUrl: '"http://localhost/script/2/prices?fields="',
-    kvs: { porssisahko: kvsPack(-1, c), 'porssisahko-1': kvsPack(0, ci) }
+    kvs: { priceshift: kvsPack(-1, c), 'priceshift-1': kvsPack(0, ci) }
   });
   sim.runScript(fs.readFileSync(FAKE_FILE, 'utf8'), 'fake-elering.js');
   sim.advanceTo(new Date(untilS * 1000));
@@ -784,8 +904,13 @@ async function testDst() {
         compareSim(`${name}: keskiyön jälkeen`, st, c, ci, startMs);
       }
 
-      //Varmistushaku laitekohtaisen viiveen jälkeen
-      st = await waitFor(() => state(0), s => s.s.p[0].ts >= dayS, 160000, 2000);
+      //Varmistushaku laitekohtaisen viiveen jälkeen (180-300 s MAC-osoitteesta, sama kaava kuin skriptissä)
+      //v11: ennen odotettiin 160 s, mikä ei riittänyt laitteella, jonka viive on pidempi (esim. 244 s)
+      //v11: vara 40 -> 120 s: Pro 2:lla (Gen 2, viive 262 s) haku näkyi 268-272 s kohdalla, ja kerran se ei näkynyt 40 s:n
+      //varan sisällä (odotus alkaa vasta keskiyön tarkistusten jälkeen, ja laite voi vastata hetkellisesti 503). Odotus päättyy
+      //heti, kun haku näkyy, joten vara pidentää testiä vain, jos haku puuttuu
+      const delay = 180 + Math.floor((parseInt(info.mac.slice(-2), 16) * 173 % 256) * 120 / 255);
+      st = await waitFor(() => state(0), s => s.s.p[0].ts >= dayS, (delay + 120) * 1000, 2000);
       check(`${name}: varmistushaku testirajapinnasta, ei virheitä`, !!st && st.s.errTot === 0, st ? `haettu ${fmt(st.s.p[0].ts)}, virheitä ${st.s.errTot}` : 'hakua ei tehty');
 
       //Kellonsiirto: 90 s ennen siirtoa, odotetaan siirron yli
@@ -825,6 +950,11 @@ async function testAddon(name) {
     return;
   }
 
+  if (name === 'schedule') {
+    await testSchedule();
+    return;
+  }
+
   //Jakson halvimmat tunnit: lisäosat säätävät tuntimäärää tai ylikirjoittavat ohjauksen
   await cfg(0, { en: 1, mode: 2, m2: { p: 24, c: 4 }, o: [] });
   let st = await waitFor(() => state(0), s => s.si.chkTs > 0 && s.si.str !== '', 30000, 1000);
@@ -849,7 +979,7 @@ async function testAddon(name) {
       check('tuntimäärä on käyttäjän asettama', !!st && st.ci.m2.c === 4);
     }
 
-  } else if (name === 'ht-sensor-temp') {
+  } else if (name === 'ht-sensor-temperature') {
     check('ilman lämpötilaa käytetään asetettua tuntimäärää', /ei tiedossa/.test(await str()) && (await state(0)).ci.m2.c === 4, `"${await str()}"`);
     let res = await fetch(`${BASE}/script/${scriptId}/update-temp?temp=-20`);
     check('lämpötilan vastaanotto (update-temp?temp=-20)', res.status === 200, `vastaus ${res.status}`);
@@ -862,7 +992,7 @@ async function testAddon(name) {
     check('+5 °C palauttaa asetetun tuntimäärän', !!st);
 
   } else {
-    //addon-temp ja addon-temp-hours lukevat Add-on-anturia 100
+    //addon-temperature ja addon-temperature-hours lukevat Add-on-anturia 100
     let sensor = null;
     try { sensor = await rpc('Temperature.GetStatus', { id: 100 }); } catch (e) { }
     const text = await str();
@@ -879,6 +1009,121 @@ async function testAddon(name) {
   check('skripti käynnissä, muistihuippu alle 22 000 tavua', m.running === true && m.mem_peak < 22000, `käytössä ${m.mem_used}, huippu ${m.mem_peak}`);
   await cfg(0, { en: 0 });
 }
+
+/**
+ * v11: ajastuslisäosa (priceshift-schedule.js): säännöt laitteen kellon mukaan muutaman minuutin päähän (kestää noin 8 min).
+ * Ohjaus #1 ohjaa ensimmäistä lähtöä (kehityslaite ilman kuormaa)
+ */
+async function testSchedule() {
+  const a = switches[0];
+  const sys = await rpc('Sys.GetStatus');
+  const [hh, mm] = sys.time.split(':').map(Number);
+  const m0 = hh * 60 + mm;
+  //Kuluvan minuutin alku (aikavyöhykkeen ero on tasaminuutteja)
+  const u0 = sys.unixtime - sys.unixtime % 60;
+  if (m0 + 8 >= 1440) {
+    note('ajastuksen testi ohitettu: keskiyö lähellä (aja uudelleen keskiyön jälkeen)');
+    return;
+  }
+  const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const all = [1, 1, 1, 1, 1, 1, 1];
+  const rules = [
+    [1, all, hm(m0 + 2), hm(m0 + 4), false, 'Device test off'],
+    [1, all, hm(m0 + 4), hm(m0 + 6), -1, 'Device test skip'],
+    [1, all, hm(m0 + 6), hm(m0 + 8), 'on', 'Device test start'],
+    //Virheellinen sääntö jätetään pois, skripti jatkaa
+    [1, all, '25:00', '26:00', false]
+  ];
+  const code = fs.readFileSync(ADDON_FILE, 'utf8');
+  const changed = code.replace(/let RULES = \[[\s\S]*?\n\];/, 'let RULES = ' + JSON.stringify(rules) + ';');
+  if (!check('säännöt löytyvät koodista', changed !== code)) {
+    return;
+  }
+  await uploadCode(changed);
+  await waitFor(() => state(0), st => st.s.timeOK === 1, 30000, 1000);
+  note(`säännöt: pois ${hm(m0 + 2)}-${hm(m0 + 4)}, -1 ${hm(m0 + 4)}-${hm(m0 + 6)}, alkutila päälle ${hm(m0 + 6)}-${hm(m0 + 8)} (laitteen kello ${sys.time})`);
+
+  /** Odottaa laitteen kelloa: minuutti m0 + k alkaa */
+  const until = async (k) => {
+    const end = u0 + k * 60;
+    for (; ;) {
+      const now = (await rpc('Sys.GetStatus')).unixtime;
+      if (now >= end) return;
+      await sleep(Math.min(5000, (end - now) * 1000));
+    }
+  };
+  const rows = async () => ((await (await get('r=h&i=0')).json()) || '').length;
+
+  //Kaikki lähdöt pois: muiden ohjausten lähdöt voivat olla päällä (käytöstä poistettu ohjaus ei koske lähtöönsä)
+  for (const id of switches) await outSet(id, false);
+  await cfg(0, { en: 1, mode: 0, m0: { c: 1 }, o: [a] });
+  await expectRelays('ennen sääntöä: käsiohjaus päälle', on(a));
+  check('ennen sääntöä: ei selitettä', (await state(0)).si.str === '');
+
+  //Sääntö alkaa kesken jakson: USER_LOOP huomaa sen noin 10 sekunnissa
+  await until(2);
+  const t0 = Date.now();
+  await expectRelays('sääntö alkoi: lähtö pois', on(), 30000);
+  let st = await state(0);
+  check('tila 12 ja säännön selite', st.si.st === 12 && st.si.str === 'Device test off', `tila ${st.si.st}, "${st.si.str}", ${Math.round((Date.now() - t0) / 1000)} s säännön alusta`);
+
+  //Tilapäinen pakko-ohjaus voittaa säännön, ja peruttaessa sääntö jatkuu
+  check('pakko-ohjaus päälle (r=f)', (await get('r=f&i=0&mi=10&c=1')).status === 204);
+  await expectRelays('pakko-ohjaus voittaa säännön', on(a));
+  st = await state(0);
+  check('tila 9, selite tyhjä', st.si.st === 9 && st.si.str === '', `tila ${st.si.st}, "${st.si.str}"`);
+  check('pakko-ohjaus peruttu', (await get('r=f&i=0&mi=0&c=0')).status === 204);
+  await expectRelays('peruttu: sääntö jatkuu, lähtö pois', on());
+
+  //-1: lähtö jää ennalleen, käsin käännettyyn lähtöön ei kosketa, ei historiarivejä
+  await until(4);
+  st = await waitFor(() => state(0), s => s.si.str === 'Device test skip', 30000, 1000);
+  check('-1-sääntö alkoi: selite ja tila 12', !!st && st.si.st === 12, st ? `tila ${st.si.st}` : `"${await str0()}"`);
+  check('-1: lähtö jäi tilaan, johon se jäi ennen sääntöä (pois)', (await relays()) === on());
+  const r0 = await rows();
+  await outSet(a, true);
+  await cfg(0, { en: 1, mode: 0, m0: { c: 0 }, o: [a] });
+  await sleep(25000);
+  check('-1: käsin päälle käännettyyn lähtöön ei kosketa (myös asetusten latauksessa)', (await relays()) === on(a), `releet ${await relays()}`);
+  check('-1: ei historiarivejä', (await rows()) === r0);
+
+  //Alkutila 'on': lähtö päälle säännön alkaessa (käännetään ensin käsin pois, jotta muutos näkyy)
+  await outSet(a, false);
+  await until(6);
+  await expectRelays("'on'-sääntö alkoi: lähtö päälle", on(a), 30000);
+  st = await state(0);
+  check("'on': tila 12, selite ja historiarivi", st.si.st === 12 && st.si.str === 'Device test start' && (await rows()) > r0, `tila ${st.si.st}, "${st.si.str}"`);
+
+  //Sen jälkeen lähtöön ei kosketa: käsin pois, asetusten lataus ja pakko-ohjauksen päättyminen
+  const r1 = await rows();
+  await outSet(a, false);
+  await cfg(0, { en: 1, mode: 0, m0: { c: 0 }, o: [a] });
+  await sleep(20000);
+  check("'on': käsin pois käännettyyn lähtöön ei kosketa (myös asetusten latauksessa)", (await relays()) === on(), `releet ${await relays()}`);
+  check("'on': ei historiarivejä alkutilan jälkeen", (await rows()) === r1, `${r1} -> ${await rows()}`);
+  check('pakko-ohjaus päälle (r=f)', (await get('r=f&i=0&mi=10&c=1')).status === 204);
+  await expectRelays("'on': pakko-ohjaus voittaa", on(a));
+  //Pakko-ohjauksen alku lisää historiarivin, sen päättyminen ei (lähtöön ei kosketa)
+  await sleep(2000);
+  const r2 = await rows();
+  check('pakko-ohjaus peruttu', (await get('r=f&i=0&mi=0&c=0')).status === 204);
+  await sleep(20000);
+  check("'on': pakko-ohjauksen päätyttyä lähtö jää pakko-ohjauksen tilaan (päälle)", (await relays()) === on(a), `releet ${await relays()}`);
+  check("'on': pakko-ohjauksen päättyminen ei lisää historiariviä", (await rows()) === r2, `${r2} -> ${await rows()}`);
+
+  //Säännön jälkeen hintaohjaus jatkuu (käsiohjaus pois)
+  await until(8);
+  await expectRelays('säännöt päättyivät: käsiohjauksen mukaan pois', on(), 30000);
+  st = await state(0);
+  check('selite tyhjennetty', st.si.str === '', `"${st.si.str}"`);
+
+  const m = await scriptStatus();
+  check('skripti käynnissä, muistihuippu alle 22 000 tavua', m.running === true && m.mem_peak < 22000, `käytössä ${m.mem_used}, huippu ${m.mem_peak}`);
+  await cfg(0, { en: 0 });
+  await outSet(a, false);
+}
+
+const str0 = async () => (await state(0)).si.str;
 
 //-------------------------------------------------------------------------
 // Ajo
@@ -908,9 +1153,27 @@ function confirm(question) {
     }
   }
 
-  for (let id = 0; id < 4; id++) {
-    try { await rpc('Switch.GetStatus', { id }); switches.push(id); } catch (e) { }
+  //Lähdöt laitteen komponenteista: numerot eivät aina ala nollasta (esim. Shelly The Pill: switch:201)
+  //Vanhemmissa laiteohjelmistoissa ilman Shelly.GetComponents-kutsua kokeillaan numerot 0-3
+  try {
+    for (const c of (await rpc('Shelly.GetComponents', {})).components || []) {
+      if (/^switch:\d+$/.test(c.key)) switches.push(Number(c.key.substring(7)));
+    }
+  } catch (e) { }
+  if (!switches.length) {
+    for (let id = 0; id < 4; id++) {
+      try { await rpc('Switch.GetStatus', { id }); switches.push(id); } catch (e) { }
+    }
   }
+  //v11: laitteessa ei releitä (esim. Shelly The Pill): lähtöinä virtuaalikytkimet (boolean:N = lähtö 6000 + N)
+  if (!switches.length) {
+    try {
+      for (const c of (await rpc('Shelly.GetComponents', {})).components || []) {
+        if (/^boolean:\d+$/.test(c.key)) switches.push(6000 + Number(c.key.substring(8)));
+      }
+    } catch (e) { }
+  }
+  switches.sort((a, b) => a - b);
 
   const backup = {};
   for (const key of BACKUP_KEYS) backup[key] = await kvsGet(key);
@@ -930,9 +1193,9 @@ function confirm(question) {
      -> releisiin ei saa olla kytkettynä kuormaa
    - korvaa laitteen skriptin "${NAME}"${scripts.some(s => s.name === NAME) ? ' (laitteessa on sellainen nyt)' : ''}
    - kirjoittaa pörssisähkön asetuksia (${BACKUP_KEYS.filter(k => backup[k] !== null).length ? 'nykyiset palautetaan lopuksi' : 'laitteessa ei ole asetuksia'})${FRESH ? `
-   - UUSI ASENNUS: poistaa ensin pörssisähkön skriptin ja kaikki sen asetukset (myös version 3.x)` : ''}${UPGRADE ? `
-   - PÄIVITYS: poistaa ensin pörssisähkön skriptin ja asetukset, asentaa version 3.4.0 ja sille asetukset` : ''}
-   - hakee hinnat ${DST ? `testirajapinnasta (skripti "${FAKE_NAME}" asennetaan testin ajaksi)` : 'Eleringistä muutaman kerran'}${CLOCK || DST ? `
+   - UUSI ASENNUS: poistaa ensin pörssisähkön kaikki asetukset (myös version 3.x) ja korvaa skriptin` : ''}${UPGRADE ? `
+   - PÄIVITYS: poistaa ensin pörssisähkön asetukset, asentaa version 3.4.0 (korvaa skriptin) ja sille asetukset` : ''}
+   - hakee hinnat ${DST ? `testirajapinnasta (skripti "${FAKE_NAME}" asennetaan, ja se jää laitteeseen pysäytettynä)` : 'Eleringistä muutaman kerran'}${CLOCK || DST ? `
    - SIIRTÄÄ LAITTEEN KELLOA ja palauttaa sen lopuksi` : ''}
 
   Lopuksi: asetukset ja releiden tila palautetaan, laitteeseen jää ${ADDON ? `tavallinen skripti (${path.relative(process.cwd(), FILE)})` : 'testattu skripti'}.${others.length ? `
@@ -971,6 +1234,16 @@ function confirm(question) {
     if (DST) {
       await installFake();
     }
+    //v11: hinnat Eleringiltä testin ajan (Energy-Chartsin pyyntöraja tulisi vastaan, kun skripti käynnistetään monta kertaa,
+    //ja oman proxyn hinnat eivät vastaa simulaattoria). Alkuperäinen lähde palautetaan lopuksi muiden asetusten mukana
+    if (!FRESH && !UPGRADE && backup.priceshift !== null) {
+      const c = kvsUnpack(-1, backup.priceshift);
+      const g = c.g;
+      if (g !== 'fi') {
+        await rpc('KVS.Set', { key: 'priceshift', value: kvsPack(-1, Object.assign(c, { g: 'fi' })) });
+        console.log(`\n  hintalähde testin ajaksi Elering FI (laitteessa ${g}, palautetaan lopuksi)`);
+      }
+    }
     if (await testStart(ADDON_FILE || FILE, DST ? fakeCode(fakeId) : null)) {
       if (FRESH) await testFresh();
       if (UPGRADE) await testUpgrade(stored);
@@ -984,6 +1257,8 @@ function confirm(question) {
         await testAddon(ADDON);
       } else if (DST) {
         await testDst();
+      } else if (PROXY) {
+        await testProxy();
       } else if (!CLOCK_ONLY) {
         await testPages();
         await testConfig();
@@ -1004,6 +1279,11 @@ function confirm(question) {
         if (backup[key] !== null) await rpc('KVS.Set', { key, value: backup[key] });
         //Avain, jota ei ollut ennen testiä (ohjaus ei ollut käytössä), poistetaan
         else if (await kvsGet(key) !== null) await rpc('KVS.Delete', { key });
+      }
+      //Releet takaisin alkutilaan ennen skriptin käynnistystä: skripti ohjaa sen jälkeen palautettujen asetusten mukaan.
+      //Jälkikäteen palautus jättäisi releen eri tilaan kuin ohjaus, jos lähtöä ohjataan vain muuttuessa (oc 1)
+      for (let i = 0; i < switches.length; i++) {
+        await outSet(switches[i], relaysBefore[i] === '1');
       }
       if (DST) {
         //Testirajapinta pois ja testikopion tilalle tavallinen skripti
@@ -1030,10 +1310,6 @@ function confirm(question) {
         try { await get('r=r'); } catch (e) { }
       }
       await sleep(6000);
-      //Releet takaisin alkutilaan (jos palautettu ohjaus ei jo ohjannut niitä)
-      for (let i = 0; i < switches.length; i++) {
-        await rpc('Switch.Set', { id: switches[i], on: relaysBefore[i] === '1' });
-      }
       const m = await scriptStatus().catch(() => ({}));
       const sys = await rpc('Sys.GetStatus');
       console.log(`  asetukset palautettu, releet ${await relays()} (ennen testiä ${relaysBefore}), kellon ero ${sys.unixtime - Math.floor(Date.now() / 1000)} s`);

@@ -1,5 +1,6 @@
 node_modules
 dist/statics
+dist/names
 REST-requests
 log.txt
 .DS_Store
