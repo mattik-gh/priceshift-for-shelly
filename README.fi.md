@@ -101,9 +101,9 @@ Skripti toimitetaan ilman takuuta, ja sen käyttö on omalla vastuullasi. Ks. [V
 1. Ota Shelly käyttöön, yhdistä se verkkoon ja päivitä sen laiteohjelmisto (firmware) uusimpaan. Skripti toimii todennäköisesti myös vanhemmilla versioilla, mutta kattavasti se testataan vain kulloinkin uusimmalla laiteohjelmistolla.
 2. Avaa Shellyn hallinta **nettiselaimella**.
 3. Avaa **Scripts**-sivu Shellyn hallinnasta.
-4. Tuo skriptin koodi Shellyn kirjastosta (suositeltu tapa) tai kopioi se käsin:
-    * **Kirjastosta:** paina **Library** ja sitten **Configure URL**, anna osoite `https://raw.githubusercontent.com/mattik-gh/priceshift-for-shelly/main/shelly-library.json` ja paina **Save**. Osoite annetaan vain kerran laitetta kohden. Valitse listasta ylin, **PriceShift | Main script**, ja paina **Import code**.
-    * **Käsin:** luo uusi skripti (**Create script**) ja kopioi tiedoston [`dist/priceshift.js`](dist/priceshift.js) sisältö kokonaan skriptin koodiksi.
+4. Tuo skriptin koodi Shellyn kirjastosta: paina **Library** ja sitten **Configure URL**, anna osoite `https://raw.githubusercontent.com/mattik-gh/priceshift-for-shelly/main/shelly-library.json` ja paina **Save**. Osoite annetaan vain kerran laitetta kohden. Valitse listasta ylin, **PriceShift | Main script**, ja paina **Import code**.
+
+    Koodia ei voi kopioida käsin: Shellyn selainkäyttöliittymän skriptieditoriin mahtuu enintään 50 000 merkkiä, ja pääskripti on noin 59 000 merkkiä. Käsin liitetty koodi katkeaa, ja käynnistys antaa virheen `Uncaught SyntaxError: Got EOF expected '}'`.
 5. Tallenna skripti levykkeen kuvasta (vanhemmissa laiteohjelmistoissa **Save**).
 
     ![Skriptin tallennus](img/install-4.png)
@@ -126,19 +126,23 @@ Skripti toimitetaan ilman takuuta, ja sen käyttö on omalla vastuullasi. Ks. [V
 
 10. Valmis! Avaa käyttöliittymä selaimessa (osoite kohdassa 8) ja säädä asetukset kohdilleen [Asetukset](#asetukset)-kappaleen ohjeilla.
 
-**Lisäosaversiot** (ks. [Lisätoiminnot ja käyttäjäskriptit](#lisätoiminnot-ja-käyttäjäskriptit)) ovat kokonaisia skriptejä: jokainen sisältää koko pörssisähköohjauksen ja lisäksi oman lisätoimintonsa. Lisäosaversio asennetaan pääskriptin **tilalle** samalla tavalla kuin yllä, kirjastosta tai käsin, eikä pääskriptiä tarvita sen rinnalla. Poikkeus ovat `dist/tools/`-kansion asetusskripti `priceshift-kvs-config.js` ja siirtomaksu-skripti `priceshift-kvs-transfer-fees.js`, jotka asennetaan pääskriptin rinnalle omiksi skripteikseen.
+**Lisäosaversiot** (ks. [Lisätoiminnot ja käyttäjäskriptit](#lisätoiminnot-ja-käyttäjäskriptit)) ovat kokonaisia skriptejä: jokainen sisältää koko pörssisähköohjauksen ja lisäksi oman lisätoimintonsa. Lisäosaversio asennetaan pääskriptin **tilalle** samalla tavalla kirjastosta, eikä pääskriptiä tarvita sen rinnalla. Poikkeus ovat `dist/tools/`-kansion asetusskripti `priceshift-kvs-config.js` ja siirtomaksu-skripti `priceshift-kvs-transfer-fees.js`, jotka asennetaan kirjastosta pääskriptin rinnalle omiksi skripteikseen.
 
 Ladatun tiedoston voi tarkistaa SHA-256-tiivisteellä, ks. [käsikirja](docs/manual.fi.md#asennus-ja-päivitys).
 
 ## Skriptin päivitys
 
-Tyhjennä nykyisen skriptin koodi ja kopioi tilalle uusi versio tiedostosta [`dist/priceshift.js`](dist/priceshift.js). Kirjasto tuo koodin aina uuteen skriptiin, joten päivitä olemassa oleva skripti käsin.
+Koodi ei mahdu käsin kopioimalla vanhan skriptin tilalle (ks. [Asennus](#asennus)), joten vanha skripti korvataan kirjaston kautta:
+
+1. Pysäytä nykyinen skripti ja poista se. Asetukset säilyvät laitteen muistissa.
+2. Tuo uusi versio kirjastosta kuten asennuksessa. Uusi skripti saa pienimmän vapaan numeron, eli yleensä saman kuin poistettu skripti, joten käyttöliittymän osoite, esimerkiksi `http://192.168.1.50/script/1`, pysyy samana. Jos numero muuttuu, päivitä osoite myös kirjanmerkkeihin ja kotiautomaatioon.
+3. Käynnistä skripti ja valitse **Run on startup** kuten asennuksen kohdissa 7 ja 9.
+
+Laiteohjelmistoissa 2.0.1–2.0.3 skriptin poisto käynnistää laitteen uudelleen, jos laitteessa on virtuaalikomponentteja. Päivitä siksi laiteohjelmisto ensin.
 
 Asetukset säilyvät päivitettäessä, myös päivitettäessä alkuperäisestä versiosta 3.x tai muokatusta versiosta shelly-porssisahko 10.0.0 PriceShiftiin. Uudet asetukset saavat oletusarvot. Päivitys versiosta 2 nollaa asetukset oletusarvoihin.
 
 Jos käytössäsi on oma lisäskripti tai ulkoinen ohjelma, joka lukee skriptin hintoja tai historiaa, katso [CHANGELOG.fi.md](CHANGELOG.fi.md), versiot 10.0.0 ja 11.0.0, kohta "Huomioitavaa päivittäessä".
-
-Tarkista päivityksen jälkeen, että **Run on startup** on yhä valittu.
 
 Päivityksestä shelly-porssisahko 10.0.0:sta ja paluusta versioon 3.x kerrotaan [käsikirjassa](docs/manual.fi.md#asennus-ja-päivitys).
 

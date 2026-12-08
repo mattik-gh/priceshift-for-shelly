@@ -101,9 +101,9 @@ The script is provided without warranty, and you use it at your own risk. See [D
 1. Take the Shelly into use, connect it to the network and update its firmware to the latest. The script probably works also with older versions, but it is tested thoroughly only with the latest firmware at the time.
 2. Open the Shelly WebUI with a **web browser**.
 3. Open the **Scripts** page of the Shelly WebUI.
-4. Import the code of the script from the Shelly library (recommended) or copy it by hand:
-    * **From the library:** press **Library** and then **Configure URL**, give the address `https://raw.githubusercontent.com/mattik-gh/priceshift-for-shelly/main/shelly-library.json` and press **Save**. The address is given only once per device. Select the topmost item, **PriceShift | Main script**, and press **Import code**.
-    * **By hand:** create a new script (**Create script**) and copy the whole content of the file [`dist/priceshift.js`](dist/priceshift.js) as the code of the script.
+4. Import the code of the script from the Shelly library: press **Library** and then **Configure URL**, give the address `https://raw.githubusercontent.com/mattik-gh/priceshift-for-shelly/main/shelly-library.json` and press **Save**. The address is given only once per device. Select the topmost item, **PriceShift | Main script**, and press **Import code**.
+
+    The code cannot be copied by hand: the script editor of the Shelly web UI accepts at most 50 000 characters, and the main script is about 59 000 characters. Code pasted by hand is cut off, and the start gives the error `Uncaught SyntaxError: Got EOF expected '}'`.
 5. Save the script with the floppy disk icon (in older firmware **Save**).
 
     ![Saving the script](img/install-4.png)
@@ -126,19 +126,23 @@ The script is provided without warranty, and you use it at your own risk. See [D
 
 10. Done! Open the user interface in the browser (the address in step 8) and adjust the settings with the instructions in the section [Settings](#settings).
 
-**Add-on versions** (see [Add-ons and user scripts](#add-ons-and-user-scripts)) are complete scripts: each one contains the whole spot price control and its own add-on function. An add-on version is installed **instead of** the main script in the same way as above, from the library or by hand, and the main script is not needed beside it. The exceptions are the settings script `priceshift-kvs-config.js` and the transfer fee script `priceshift-kvs-transfer-fees.js` in the `dist/tools/` folder, which are installed beside the main script as scripts of their own.
+**Add-on versions** (see [Add-ons and user scripts](#add-ons-and-user-scripts)) are complete scripts: each one contains the whole spot price control and its own add-on function. An add-on version is installed **instead of** the main script in the same way from the library, and the main script is not needed beside it. The exceptions are the settings script `priceshift-kvs-config.js` and the transfer fee script `priceshift-kvs-transfer-fees.js` in the `dist/tools/` folder, which are installed from the library beside the main script as scripts of their own.
 
 The downloaded file can be checked with its SHA-256 hash, see the [manual](docs/manual.md#installation-and-updating).
 
 ## Updating the script
 
-Clear the code of the current script and copy the new version in its place from the file [`dist/priceshift.js`](dist/priceshift.js). The library always imports the code to a new script, so update the existing script by hand.
+The code does not fit in place of the old script when copied by hand (see [Installation](#installation)), so the old script is replaced through the library:
+
+1. Stop the current script and delete it. The settings are kept in the memory of the device.
+2. Import the new version from the library as in the installation. The new script gets the lowest free number, usually the same as the deleted script, so the address of the user interface, for example `http://192.168.1.50/script/1`, stays the same. If the number changes, update the address in your bookmarks and home automation too.
+3. Start the script and select **Run on startup** as in steps 7 and 9 of the installation.
+
+In firmware 2.0.1–2.0.3, deleting a script restarts the device if the device has virtual components. So update the firmware first.
 
 The settings are kept in an update, also when updating from the original version 3.x or from the modified version shelly-porssisahko 10.0.0 to PriceShift. New settings get their default values. An update from version 2 resets the settings to the defaults.
 
 If you have your own script or an external program that reads the prices or the history of the script, see [CHANGELOG.md](CHANGELOG.md), versions 10.0.0 and 11.0.0, section "Notes on updating".
-
-Check after the update that **Run on startup** is still selected.
 
 Updating from shelly-porssisahko 10.0.0 and going back to version 3.x are described in the [manual](docs/manual.md#installation-and-updating).
 

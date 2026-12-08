@@ -117,7 +117,7 @@ Iso-Britanniaa, Irlantia ja Portugalia ei tueta, koska niiden huomisen viimeisen
 
 Shellyssä voi ajaa Nord Pool- tai Energy-Charts-proxyn ([proxy-nordpool.js](../dist/proxy/proxy-nordpool.js) tai [proxy-energycharts.js](../dist/proxy/proxy-energycharts.js)). Energy-Charts-proxy on kevyempi, koska Energy-Chartsin vastaus on pieni, noin 2 kt päivältä.
 
-1. Asenna skripti omaan Shellyynsä kuten pääskripti: kirjastosta kohta **PriceShift | Price proxy: Nord Pool** tai **PriceShift | Price proxy: Energy-Charts** tai käsin, ks. [Asennus](../README.fi.md#asennus).
+1. Asenna skripti omaan Shellyynsä kuten pääskripti: kirjastosta kohta **PriceShift | Price proxy: Nord Pool** tai **PriceShift | Price proxy: Energy-Charts**, ks. [Asennus](../README.fi.md#asennus).
 2. Aseta alue skriptin alkuun, esimerkiksi `area: "SE3"`, ja käynnistä skripti. Laita myös **Run on startup** päälle.
 3. Skripti luo ensimmäisellä käynnistyksellä proxyn avaimen ja tulostaa jokaisella käynnistyksellä konsoliin osoitteen avaimineen, esimerkiksi `http://192.168.1.50/script/1/prices?k=<avain>`. Kopioi se pääskriptin asetuksiin.
 

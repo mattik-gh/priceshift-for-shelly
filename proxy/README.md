@@ -117,7 +117,7 @@ The UK, Ireland and Portugal are not supported, because the price of the last ho
 
 The Nord Pool or the Energy-Charts proxy can run on a Shelly ([proxy-nordpool.js](../dist/proxy/proxy-nordpool.js) or [proxy-energycharts.js](../dist/proxy/proxy-energycharts.js)). The Energy-Charts proxy is lighter, as the response of Energy-Charts is small, about 2 kB a day.
 
-1. Install the script on its own Shelly like the main script: from the library the item **PriceShift | Price proxy: Nord Pool** or **PriceShift | Price proxy: Energy-Charts** or by hand, see [Installation](../README.md#installation).
+1. Install the script on its own Shelly like the main script: from the library the item **PriceShift | Price proxy: Nord Pool** or **PriceShift | Price proxy: Energy-Charts**, see [Installation](../README.md#installation).
 2. Set the area at the start of the script, for example `area: "SE3"`, and start the script. Turn **Run on startup** on too.
 3. At the first start the script creates the key of the proxy, and at every start it prints the address with the key to the console, for example `http://192.168.1.50/script/1/prices?k=<key>`. Copy it to the settings of the main script.
 
