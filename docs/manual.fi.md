@@ -48,7 +48,7 @@ Tiivisteen pitää täsmätä tavulleen, joten tarkista ladattu tiedosto (GitHub
   * Kuluva jakso on lihavoitu. Pakko-ohjatut tunnit on merkitty `**`.
   * Ohjaustavassa *jakson halvimmat tunnit* rivien taustaväri vaihtuu aina, kun jakso alkaa tai päättyy. Väri ei kerro ohjauksen tilaa. Jos omat jaksot menevät limittäin, väri vaihtuu jokaisella rajalla, eikä siitä näe, kuinka moni jakso on päällekkäin.
 
-* **Alatunniste:** skriptin käynnistysaika ja käyntiaika, muistin käyttö, versio ja alkuperäisen version tekijä. Muistirivillä "käytössä" on skriptin muistin käyttö levossa, "suurin käyttö" korkein arvo käynnistyksen jälkeen ja "käytettävissä" skriptin käytettävissä oleva muisti. Laitteen muut käynnissä olevat skriptit pienentävät sitä. Korkein arvo syntyy yleensä hintoja haettaessa, omalla hintaproxylla käyttöliittymän ensimmäisellä latauksella, ks. [Muistin käyttö](#muistin-käyttö).
+* **Alatunniste:** skriptin käynnistysaika ja käyntiaika, muistin käyttö, versio ja alkuperäisen version tekijä. Muistirivillä "käytössä" on skriptin muistin käyttö levossa, "suurin käyttö" korkein arvo käynnistyksen jälkeen ja "käytettävissä" skriptin käytettävissä oleva muisti. Laitteen muut käynnissä olevat skriptit pienentävät sitä. Korkein arvo syntyy yleensä hintoja haettaessa, omalla hintaproxylla käyttöliittymän ensimmäisellä latauksella. Laiteohjelmistosta 2.2.0 alkaen lukemat ovat todellista suurempia, ks. [Muistin käyttö](#muistin-käyttö).
 
 ![Tilasivun alatunniste](../img/footer.png)
 
@@ -352,6 +352,36 @@ Tilapäinen pakko-ohjaus pitää valitun ohjauksen lähdöt halutussa tilassa m�
 
 Sivun lopussa oleva **Shellyn hallinta** avaa uudessa välilehdessä Shellyn oman hallintasivun. Sivun lopun palautelinkki avaa palautekyselyn uuteen välilehteen ja näyttää samalla laitteen tiedot (`?info`) kopioitavaksi kyselyyn.
 
+### Asetusesimerkkejä
+
+Valmiit esimerkit yleisimpiin käyttötapoihin. Ne ovat lähtökohtia, joista voi jatkaa omien tarpeiden mukaan: sopivat arvot riippuvat laitteesta, talosta ja kulutuksesta. Esimerkit koskevat vain ohjauksen asetuksia. Hintalähde, alue, siirtomaksut ja ohjattavat lähdöt valitaan omien tietojen mukaan.
+
+Ohjaustapa on kaikissa esimerkeissä **jakson halvimmat tunnit**.
+
+| Asetus | Lämminvesivaraaja | Lattialämmitys | Sähköauton lataus |
+| --- | --- | --- | --- |
+| Ajanjakso | `oma valinta (2 jaksoa)`:<br>jakso 1 `00-24`, jakso 2 `00-07` | `6` | `oma valinta (1 jakso)`:<br>`00-07` |
+| Tuntimäärä | jakso 1 `5`, jakso 2 `1` | `2` | `4` |
+| Peräkkäiset | `Ei` (kumpikin jakso) | `Ei` | `Kyllä` |
+| Aina päällä -raja | `-999` (ei käytössä) | `-999` (ei käytössä) | `-999` (ei käytössä) |
+| Maksimihinta | `999` (ei käytössä) | `999` (ei käytössä) | `999` (ei käytössä) |
+| Hinnan tarkkuus | `15 min hinta` | `15 min hinta` | `tunnin keskiarvo` |
+| Lähdön ohjaus | `aina tarkistaessa` | `aina tarkistaessa` | `vain muuttuessa` |
+| Varmuustunnit | `01:00-05:00` | `00:00-02:00`, `06:00-08:00`,<br>`12:00-14:00` ja `18:00-20:00` | `00:00-05:00` |
+| Hätätilaohjaus | `Päällä` | `Päällä` | `Päällä` |
+
+**Lämminvesivaraaja:** varaajaa lämmitetään vuorokauden halvimpina vartteina yhteensä viisi tuntia, eli 20 varttia, ja ne voivat osua mihin aikaan tahansa. Lisäksi yöltä klo 00-07 valitaan halvimmat vartit yhteensä tunnin ajaksi, jotta kahden vuorokauden lämmityksen väliin ei jää liian pitkää taukoa. Yö on keskimäärin edullisin, joten tämä lisä tasaa lämmitystä vähällä lisähinnalla. Jaksot menevät limittäin, ja lähtö on päällä, kun vartti on valittu kummassa tahansa jaksossa. Jos yön vartit ovat jo vuorokauden halvimpien joukossa, lämmitystä on yhteensä 5 tuntia, muuten enintään 6 tuntia. Pienellä varaajalla tai suurella kulutuksella jakson 1 tuntimäärää kasvatetaan. Tunnin tai 30 minuutin keskiarvolla toiminta on sama, ja valinta tehdään kokonaisista tunneista tai puolituntisista: kytkentöjä tulee vähemmän, mutta optimointi ei ole yhtä tarkka.
+
+**Lattialämmitys:** vuorokausi jaetaan neljään kuuden tunnin jaksoon, ja jokaisesta valitaan kaksi halvinta tuntia. Lämmitystä on 8 tuntia vuorokaudessa tasaisesti jaettuna, joten lattia ei ehdi jäähtyä pitkän tauon aikana. 15 minuutin tarkkuus jakaa lämmityksen vielä tasaisemmin. Pakkasella tuntimäärää kasvatetaan. Tuntimäärää voi muuttaa myös lämpötilan mukaan [lisäosaversiolla](#lisätoiminnot-ja-käyttäjäskriptit).
+
+**Sähköauton lataus:** auto ladataan yöllä yhtäjaksoisesti halvimpana neljän tunnin aikana. Asetus `vain muuttuessa` sallii latauksen käynnistämisen käsin Shellyn sovelluksesta, eikä skripti katkaise sitä ennen kuin ohjauksen tila seuraavan kerran vaihtuu. Tuntimäärä valitaan ajomatkojen ja latausnopeuden mukaan.
+
+Huomioitavaa:
+- Anna [siirtomaksut](#yleiset-asetukset) sähköveron ja huoltovarmuusmaksun kanssa. Silloin halvimmat tunnit valitaan kokonaishinnan mukaan, ja Aina päällä -raja ja maksimihinta verrataan hintaan, joka on lähellä todellista kustannusta.
+- Jos haluat lähdön päälle aina, kun energian hinta on nolla tai negatiivinen, anna Aina päällä -rajaksi muun ajan siirtomaksusi veroineen.
+- Varmuustunnit ja hätätilaohjaus määräävät lähdön tilan, kun hintoja tai kellonaikaa ei saada, ks. [Toiminta sähkökatkon jälkeen](#toiminta-sähkökatkon-jälkeen). Uudessa ohjauksessa varmuustunteja ei ole valittu.
+- Älä ohjaa laitteita, joiden sähköä ei ole suositeltavaa katkaista käytön aikana, kuten kylmälaitteita, lämpöpumppuja ja vastaavia.
+
 ## Lisätoiminnot ja käyttäjäskriptit
 
 Skriptiä voi jatkojalostaa omalla koodilla. Lisäosaversio on kokonainen skripti: pääskripti ja lisäosan koodi on yhdistetty rakennusvaiheessa yhdeksi tiedostoksi. Laitteelle asennetaan siis vain yksi skripti, pääskriptin tilalle valittu lisäosaversio `dist/addons/`-kansiosta. Alla olevat esimerkit löytyvät valmiina. Taulukon kaksi viimeistä, `priceshift-kvs-config.js` ja `priceshift-kvs-transfer-fees.js`, ovat poikkeuksia: ne ovat erillisiä apuskriptejä `dist/tools/`-kansiossa, ja ne asennetaan pääskriptin rinnalle.
@@ -591,9 +621,9 @@ Edeltävää versiota 10 on ajettu oikeassa käytössä Shelly Pro 2:lla 8.10.20
 
 Toimintaa on varmistettu automaattisilla testeillä simulaattorissa ja laitetestillä neljällä laitteella, ks. [test/README.md](../test/README.md).
 
-### Miksi muistilukemat ovat laiteohjelmistolla 2.2.0 niin suuria ja vaihtelevat paljon?
+### Miksi muistilukemat ovat laiteohjelmistolla 2.2.0 ja uudemmilla niin suuria ja vaihtelevat paljon?
 
-Laiteohjelmiston 2.2.0 skriptimoottori vapauttaa osan skriptin käytöstä poistuneesta muistista vasta, kun muisti on loppumassa. Siksi tilasivun alatunnisteen muistilukemat näyttävät todellista suuremmilta, ja suurin käyttö voi näyttää lähes koko skriptimuistia. Lukema riippuu siitä, milloin muistia on viimeksi vapautettu, joten se vaihtelee paljon. Toimintaan tämä ei vaikuta: testeissä skripti sai käyttöönsä yhtä paljon muistia kuin versiolla 2.0.3. Muistin riittävyyttä ei kuitenkaan voi arvioida näistä lukemista. Tarkemmin: [Muistin käyttö](#muistin-käyttö).
+Shelly muutti laiteohjelmistossa 2.2.0 skriptien muistin siivousta suorituskyvyn parantamiseksi: käytöstä poistunut muisti vapautetaan vasta, kun muistia tarvitaan. Shelly on vahvistanut muutoksen pysyväksi. Siksi tilasivun alatunnisteen muistilukemat kasvavat ajan mittaan lähes koko skriptimuistin verran ja putoavat, kun muisti siivotaan. Toimintaan tämä ei vaikuta, sillä skripti saa käyttöönsä yhtä paljon muistia kuin ennen. Muistin riittävyyttä ei kuitenkaan voi arvioida näistä lukemista. Tarkemmin: [Muistin käyttö](#muistin-käyttö).
 
 ### Miten saan ohjauksen tilan Home Assistantiin?
 
@@ -716,7 +746,7 @@ Ohjaus toimii myös kellonsiirtopäivinä, ja jaksojen rajat sekä päivämaksun
 
 Shellyn skriptimuisti on noin 25 kilotavua, ja se on yhteinen laitteen kaikille skripteille.
 
-**Laiteohjelmisto 2.2.0:** Shellyn skriptimoottori siivoaa tietyissä tilanteissa skriptin vapauttaman muistin vasta, kun muisti on loppumassa. Versio 2.0.3 teki muistin siivouksen ja vapautuksen heti. Siksi muistin lukemat ovat 2.2.0:lla suurempia kuin todellinen käyttö: mitattaessa (marraskuu 2026) muisti levossa näytti 2-6 kt todellista enemmän, ja suurin käyttö saattoi näyttää koko muistia (noin 25 kt), vaikka vapaata oli todellisuudessa noin 14 kt. Lukema kertoo silloin vain, että muistia ei ole käytössä ainakaan enempää kuin lukeman verran, eikä tilasivun alatunnisteen luvuista voi arvioida muistin riittävyyttä. Testeissä, joissa muistia varattiin, kunnes se loppui, skripti sai käyttöönsä yhtä paljon muistia kuin versiolla 2.0.3. Tämän osion luvut on mitattu versiolla 2.0.3.
+**Laiteohjelmisto 2.2.0 ja uudemmat:** Shelly muutti versiossa 2.2.0 skriptien muistin siivousta suorituskyvyn parantamiseksi. Osa skriptin vapauttamasta muistista siivotaan nyt vasta, kun muistia tarvitaan, kun taas versio 2.0.3 siivosi sen heti. Shelly on vahvistanut, että muutos on tarkoituksellinen ja pysyvä. Siksi muistilukemat kasvavat käytännössä koko skriptimuistin, noin 25 kt:n, verran ennen kuin muisti siivotaan, eivätkä ne kerro todellista käyttöä. Tilasivun alatunnisteen luvuista ei voi arvioida muistin riittävyyttä. Toimintaan muutos ei vaikuta: testeissä, joissa muistia varattiin, kunnes se loppui, skripti sai käyttöönsä yhtä paljon muistia kuin versiolla 2.0.3. Tämän osion luvut on mitattu versiolla 2.0.3. Katso myös [issue GitHubissa](https://github.com/mattik-gh/priceshift-for-shelly/issues/3).
 
 |  | Alkuperäinen 3.4.0 | PriceShift |
 | --- | --- | --- |

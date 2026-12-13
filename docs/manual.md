@@ -48,7 +48,7 @@ The hash must match byte for byte, so check the downloaded file (on GitHub **Dow
   * The current period is in bold. Override hours are marked `**`.
   * In the mode *Cheapest hours*, the background color of the rows changes whenever a period starts or ends. The color does not tell the state of the output. If own periods overlap, the color changes at every border, and you can't see from it how many periods overlap.
 
-* **Footer:** start time and uptime of the script, memory usage, version and the author of the original version. On the memory row, "in use" is the memory usage of the script at rest, "peak" the highest value since the start and "available" the memory available to the script. Other running scripts on the device make it smaller. The peak usually comes when prices are fetched, with your own price proxy at the first load of the user interface, see [Memory usage](#memory-usage).
+* **Footer:** start time and uptime of the script, memory usage, version and the author of the original version. On the memory row, "in use" is the memory usage of the script at rest, "peak" the highest value since the start and "available" the memory available to the script. Other running scripts on the device make it smaller. The peak usually comes when prices are fetched, with your own price proxy at the first load of the user interface. From firmware 2.2.0 on, the readings are higher than the real use, see [Memory usage](#memory-usage).
 
 ![Footer of the status page](../img/footer.en.png)
 
@@ -353,6 +353,36 @@ The manual override keeps the outputs of the selected control in the wanted stat
 
 The **Shelly WebUI** button at the end of the page opens the Shelly's own WebUI in a new tab. The feedback link at the end of the page opens the feedback survey in a new tab and at the same time shows the information of the device (`?info`) to be copied to the survey.
 
+### Setting examples
+
+Ready examples for the most common uses. They are starting points to adjust for your own needs: suitable values depend on the appliance, the house and the consumption. The examples cover only the settings of the control. Choose the price source, area, transfer fees and Shelly outputs by your own information.
+
+The mode is **Cheapest hours** in all examples.
+
+| Setting | Water heater | Floor heating | Electric car charging |
+| --- | --- | --- | --- |
+| Time period | `custom (2 periods)`:<br>period 1 `00-24`, period 2 `00-07` | `6h` | `custom (1 period)`:<br>`00-07` |
+| Hour count | period 1 `5`, period 2 `1` | `2` | `4` |
+| Sequential | `No` (both periods) | `No` | `Yes` |
+| Always on limit | `-999` (not in use) | `-999` (not in use) | `-999` (not in use) |
+| Max. price limit | `999` (not in use) | `999` (not in use) | `999` (not in use) |
+| Price resolution | `15 min price` | `15 min price` | `Hourly average` |
+| Write outputs | `Always` | `Always` | `On-change` |
+| Backup hours | `01:00-05:00` | `00:00-02:00`, `06:00-08:00`,<br>`12:00-14:00` and `18:00-20:00` | `00:00-05:00` |
+| Emergency | `On` | `On` | `On` |
+
+**Water heater:** the water heater is heated during the cheapest quarters of the day, five hours in total, that is 20 quarters, which can be at any time. In addition, the cheapest quarters of the night 00-07 are picked for one hour in total, so that there is no too long break in the heating between two days. The night is cheapest on average, so this addition evens out the heating at a small extra cost. The periods overlap, and the output is on when the quarter is picked in either period. If the quarters of the night are already among the cheapest of the day, the heating takes 5 hours in total, otherwise at most 6 hours. With a small water heater or a large consumption, increase the hour count of period 1. With the hourly or 30-minute average the operation is the same, and whole hours or half-hours are picked: there are fewer switchings, but the optimization is not as precise.
+
+**Floor heating:** the day is divided into four periods of six hours, and the two cheapest hours are picked from each. The heating takes 8 hours a day, spread evenly, so the floor does not cool down during a long break. The 15-minute resolution spreads the heating even more evenly. In frosty weather, increase the hour count. The hour count can also follow the temperature with an [add-on version](#add-ons-and-user-scripts).
+
+**Electric car charging:** the car is charged at night continuously during the cheapest four hours. The setting `On-change` allows starting the charging by hand from the Shelly app, and the script does not stop it before the state of the control changes the next time. Choose the hour count by your driving and the charging power.
+
+Notes:
+- Enter the [transfer fees](#common-settings) with the other fixed taxes and fees per kWh of your electricity bill, such as the electricity tax. Then the cheapest hours are picked by the total price, and the always on limit and the max. price limit are compared to a price close to the real cost.
+- If you want the output on always when the energy price is zero or negative, enter your other-time transfer fee with the taxes and fees as the always on limit.
+- The backup hours and the emergency state set the output when the prices or the time are not received, see [Operation after a power outage](#operation-after-a-power-outage). A new control has no backup hours.
+- Do not control appliances whose power should not be cut during use, such as refrigerators and freezers, heat pumps and similar appliances.
+
 ## Add-ons and user scripts
 
 The script can be developed further with your own code. An add-on version is a complete script: the main script and the code of the add-on have been combined into one file in the build. So only one script is installed on the device, the selected add-on version from the `dist/addons/` folder instead of the main script. The examples below are ready to use. The last two in the table, `priceshift-kvs-config.js` and `priceshift-kvs-transfer-fees.js`, are exceptions: they are separate helper scripts in the `dist/tools/` folder, and they are installed beside the main script.
@@ -592,9 +622,9 @@ The previous version 10 has been in real use on a Shelly Pro 2 since 8 October 2
 
 The operation has been verified with automatic tests in the simulator and with the device test on four devices, see [test/README.md](../test/README.md) (in Finnish).
 
-### Why are the memory readings on firmware 2.2.0 so high, and why do they vary so much?
+### Why are the memory readings on firmware 2.2.0 and newer so high, and why do they vary so much?
 
-The script engine of firmware 2.2.0 frees part of the memory the script no longer uses only when memory is running out. That is why the memory readings in the footer of the status page look higher than the real use, and the highest use can show almost all of the script memory. The reading depends on when memory was last freed, so it varies a lot. This does not affect the operation: in tests the script got as much memory as with version 2.0.3. The readings can't be used to estimate whether the memory is enough, though. More details: [Memory usage](#memory-usage).
+In firmware 2.2.0, Shelly changed how the memory of scripts is cleaned up, to improve performance: memory no longer in use is released only when memory is needed. Shelly has confirmed the change as permanent. That is why the memory readings in the footer of the status page grow over time to almost the whole script memory and drop when the memory is cleaned up. This does not affect the operation, as the script gets as much memory as before. The readings can't be used to estimate whether the memory is enough, though. More details: [Memory usage](#memory-usage).
 
 ### How do I get the control state into Home Assistant?
 
@@ -717,7 +747,7 @@ The control works also on the days of the clock change, and the borders of the p
 
 The script memory of the Shelly is about 25 kilobytes, and it is common to all scripts of the device.
 
-**Firmware 2.2.0:** in certain situations the script engine of the Shelly cleans up the memory released by the script only when memory is running out. Version 2.0.3 cleaned up and released the memory at once. That is why the memory readings are higher than the real use with 2.2.0: when measured (November 2026), the memory at rest showed 2-6 kB more than in reality, and the peak could show the whole memory (about 25 kB) while about 14 kB was actually free. Then the reading only tells that at least no more memory is in use than the reading, and the numbers in the footer of the status page can't be used to judge whether the memory is enough. In tests where memory was allocated until it ran out, the script got as much memory as with version 2.0.3. The numbers in this section have been measured with version 2.0.3.
+**Firmware 2.2.0 and newer:** in version 2.2.0, Shelly changed how the memory of scripts is cleaned up, to improve performance. Part of the memory released by the script is now cleaned up only when memory is needed, while version 2.0.3 cleaned it up at once. Shelly has confirmed that the change is intentional and permanent. That is why the memory readings grow practically up to the whole script memory, about 25 kB, before the memory is cleaned up, and they do not tell the real use. The numbers in the footer of the status page can't be used to judge whether the memory is enough. This does not affect the operation: in tests where memory was allocated until it ran out, the script got as much memory as with version 2.0.3. The numbers in this section have been measured with version 2.0.3. See also the [issue on GitHub](https://github.com/mattik-gh/priceshift-for-shelly/issues/3).
 
 |  | Original 3.4.0 | PriceShift |
 | --- | --- | --- |
