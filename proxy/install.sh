@@ -59,7 +59,7 @@ done
 # Supported areas of a proxy script (the lists AREAS and AREAS_EET in it)
 areas() {
   "$NODE" -e 'const s = require("fs").readFileSync(process.argv[1], "utf8");
-    console.log([...s.matchAll(/AREAS(?:_EET)? \+?= "([^"]*)"/g)].map(m => m[1]).join("").split(",").filter(Boolean).join(" "))' "$DIR/proxy-$1.js"
+    console.log([...s.matchAll(/AREAS(?:_EET)? ?\+?= ?"([^"]*)"/g)].map(m => m[1]).join("").split(",").filter(Boolean).join(" "))' "$DIR/proxy-$1.js"
 }
 
 # 2. Settings: the saved ones are kept (update), unless asked again or something is missing

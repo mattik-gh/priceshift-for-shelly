@@ -150,9 +150,47 @@ function stateSet(name, value, index) {
       const head = src.substring(src.indexOf(MAIN) + MAIN.length, m.index + m[0].length);
       const at = dist.indexOf(head);
       assert.ok(at > 0, 'asetusosa sellaisenaan');
-      const rest = dist.substring(at + head.length);
+      //v11.1: viimeinen rivi on loppumerkki //end (ks. alla)
+      const rest = dist.substring(at + head.length).replace(/\n\/\/end$/, '');
       assert.equal(rest.split('\n').filter(l => l).length, 1, 'koodi yhdellä rivillä');
       assert.ok(!/\/\*|(^|[;{}])\/\//.test(rest), 'ei kommentteja');
+    });
+  }
+});
+
+describe('skriptin loppumerkki', () => {
+  test('v11.1: jokaisen skriptin viimeinen rivi on //end (myös proxyt), lisäosaversioissa pääskriptin lopussa //end of main', () => {
+    const files = ['', 'addons/', 'tools/', 'proxy/'].flatMap(d => fs.readdirSync(path.join(DIST, d)).filter(f => f.endsWith('.js')).map(f => d + f));
+    assert.ok(files.length >= 12);
+    for (const file of files) {
+      const lines = fs.readFileSync(path.join(DIST, file), 'utf8').split('\n');
+      assert.equal(lines[lines.length - 1], '//end', file);
+      assert.equal(lines.filter(l => l === '//end').length, 1, file);
+      assert.equal(lines.filter(l => l === '//end of main').length, file.startsWith('addons/') ? 1 : 0, file);
+    }
+  });
+});
+
+describe('hintaproxyjen tiivistys (v11.1)', () => {
+  for (const name of ['nordpool', 'entso', 'energycharts']) {
+    test(`proxy-${name}.js: asetukset ohjeineen ennallaan, koodiosa tiivistetty, versio ja koontitunnus luettavissa`, () => {
+      const code = fs.readFileSync(path.join(DIST, 'proxy', `proxy-${name}.js`), 'utf8');
+      const m = code.match(/^\/\/-{10,}\n\/\/ CODE\n\/\/-{10,}\n/m);
+      assert.ok(m, 'CODE-otsikko');
+      const head = code.substring(0, m.index);
+      const body = code.substring(m.index + m[0].length);
+      //Asetukset kommentteineen kuten lähteessä
+      assert.match(head, /\/\/ SETTINGS\n/);
+      assert.match(head, /area: "",/);
+      assert.match(head, /\/\*\*\n {3}\* /);
+      //Koodiosa yhdellä rivillä ilman kommentteja, viimeisenä //end
+      assert.equal(body.split('\n').length, 2, 'koodi ja //end');
+      assert.ok(body.endsWith('\n//end'));
+      assert.ok(!/\/\/[^\n]*v11|\/\*\*/.test(body.slice(0, -'//end'.length)), 'ei kommentteja');
+      //Node.js-ajo (node-run.js) ja asennus (install.sh) lukevat nämä tiivistetystä koodista
+      assert.match(code, /\blet VERSION ?= ?"11\.\d+\.\d+"/);
+      assert.match(code, /\bb: ?"[0-9a-f]{7}"/);
+      assert.match(code, /AREAS ?= ?",/);
     });
   }
 });

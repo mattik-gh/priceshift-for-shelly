@@ -3,7 +3,7 @@
 
 Suomeksi: [README.fi.md](README.fi.md)
 
-> **PriceShift 11.0.0**, [@mattik-gh](https://github.com/mattik-gh)<br>
+> **PriceShift 11.1.0**, [@mattik-gh](https://github.com/mattik-gh)<br>
 > Based on the project [jisotalo/shelly-porssisahko](https://github.com/jisotalo/shelly-porssisahko) version 3.4.0, Jussi Isotalo.
 >
 > PriceShift is provided as is, without support. The original author is not responsible for its support.
@@ -49,6 +49,7 @@ The spot price is set in 15-minute periods. A control can use these 15-minute pr
 * The user interface opens in a web browser directly from the Shelly, no cloud service or separate app
 * One to four simultaneous controls with different rules
 * Prices from Elering (Finland and the Baltic countries), Energy-Charts (European price areas) or your own price proxy, which fetches them from Nord Pool, ENTSO-E or Energy-Charts
+* Prices, transfer fees and price limits in euros or in another currency quoted by the European Central Bank: SEK, NOK, DKK, PLN, CZK, HUF, RON or CHF
 * Three control modes: cheapest hours, price limit or manual
 * Control by the 15-minute spot prices, their 30-minute average or their hourly average, chosen per control
 * Prices of today and tomorrow and the planned control shown as a chart and a table

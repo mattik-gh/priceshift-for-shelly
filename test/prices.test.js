@@ -1018,7 +1018,7 @@ describe('siirtotuote: aikasiirto ja kausisiirto (v10)', () => {
     assert.deepEqual([c.tt, c.ss, c.se, c.ds, c.de], [0, 1101, 331, 7, 22]);
     const p = sim.rows(0);
     assert.deepEqual([p[6][1], p[7][1], p[22][1]], [11, 13, 11], 'sunnuntaina päivämaksu kuten ennen');
-    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,127,null,null]", 'täydennetty lista tallennettu');
+    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,127,null,null,'EUR']", 'täydennetty lista tallennettu');
   });
 
   test('kausisiirto vaikuttaa ohjaukseen: hintaraja talven arkipäivänä ja sunnuntaina', () => {
@@ -1093,11 +1093,11 @@ describe('päivämaksun viikonpäivät (v11)', () => {
     assertAlive(kausi);
     assert.equal(kausi.status(0).c.wd, 126);
     assert.equal(kausi.rows(0)[12][1], 11, 'sunnuntai yöaikaa');
-    assert.equal(kausi.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,1,1101,331,7,22,0,126,null,null]");
+    assert.equal(kausi.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,1,1101,331,7,22,0,126,null,null,'EUR']");
     const aika = v10(0);
     assert.equal(aika.status(0).c.wd, 127);
     assert.equal(aika.rows(0)[12][1], 13, 'sunnuntaina päivämaksu');
-    assert.equal(aika.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,127,null,null]");
+    assert.equal(aika.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,127,null,null,'EUR']");
     //Kausisiirron lauantai on edelleen arkipäivä
     assert.equal(noon('2026-11-07', { tt: 1 }), 13, 'lauantai');
   });
@@ -1182,7 +1182,7 @@ describe('muiden päivien omat maksut dw ja nw (v11)', () => {
   test('aiemmat asetukset ilman maksuja: täydennetään arvoilla null, toiminta ennallaan', () => {
     const sim = boot({ start: '2026-11-07T10:00:00', price: () => 10, kvs: { priceshift: "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,62]" } });
     assertAlive(sim);
-    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,62,null,null]");
+    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',0,3,1,['-'],1,24,0,1101,331,7,22,0,62,null,null,'EUR']");
     assert.ok(sim.rows(0).every(r => r[1] == 11), 'lauantai yömaksulla');
   });
 });

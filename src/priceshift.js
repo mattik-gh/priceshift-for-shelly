@@ -1,7 +1,7 @@
 /**
  * @license
  * 
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -202,7 +202,10 @@ const CNST = {
        *  the same hours and season as on the other days. null = not in use (the other days have the night fee all day).
        *  Both or neither. Not on the settings page yet, can be set with priceshift-kvs-transfer-fees.js */
       dw: null,
-      nw: null
+      nw: null,
+      /** currency: new - currency of the transfer fees and price limits (ECB code: EUR, or for example SEK).
+       *  Saved in KVS in this currency, converted to EUR at the rate of the day when read (see cfgRead and xRead) */
+      cur: "EUR"
     },
 
     /** Default config for instance settings - see defInst() */
@@ -214,7 +217,7 @@ const CNST = {
 let _ = {
   s: {
     /** version number */
-    v: "11.0.0",
+    v: "11.1.0",
     /** v11: new - build id: start of the SHA-256 of the built script, set by the build (identifies the exact build) */
     b: "__BUILD__",
     /** Device name */
@@ -254,6 +257,8 @@ let _ = {
     ps: "",
     /** v11: new - 1 if Energy-Charts tells in its answer that the interface will be discontinued (deprecated: true) */
     ed: 0,
+    /** currency: new - EUR rate of the local currency in use (1 EUR = fx units): 1 with EUR, 0 = not known yet (see xRead) */
+    fx: 1,
     /** epoch when started (when time was ok for first time) */
     upTs: 0,
     /** Active time zone as string, such as +02:00 (UTC: Z). URL encoded only in the request address (see getPrices) */
@@ -436,6 +441,13 @@ let loopRunning = false;
  */
 let xOK = false;
 
+/** currency: new - rate of a new currency from the settings page (r=r, parameter fx) - used when the currency changes (see cfgRead) */
+let fxP = 0;
+/** currency: new - epoch of the next fetch of the exchange rate (see xRead) */
+let fxN = 0;
+/** currency: new - the fallback rate saved in KVS (key priceshift-ext, see xRead), written only when the rate has changed more than 2 % */
+let fxS = 0;
+
 /**
  * v11: new - address of a price source to check (r=t), "" = none
  * The check is made by the loop like any price request, so there is never more than one request at a time
@@ -496,41 +508,94 @@ function srcUrl(g, u) {
 
 /**
  * v11: new - settings of external parts have been read from KVS (key priceshift-ext)
+ * currency: or the exchange rate has been fetched (fx = 1)
  *
+ * currency: one function for two callbacks on purpose. A top-level function of its own takes about 70-90 B of memory
+ * all the time, however short it is, so the callback of the rate fetch is here. Both handle the key priceshift-ext
+ * and continue the loop in the same way. The calls are told apart by the userdata of Shelly.call (fx, see loop),
+ * not by the answer: a failed rate fetch and a missing KVS key both give an empty res.
+ *
+ * Settings (fx not set):
  * Format like the other settings (see pack): a list with the version of the format first, for example [1,'http://192.168.1.50/prices']
  * and with the key of the proxy [1,'http://192.168.1.50/prices','abcd-efgh-ijkl']
+ * currency: then the fallback rate and its currency [1,'http://...','abcd-efgh-ijkl',11.24,'SEK'] (see the rate below)
  * Missing key or value -> default. New values are added to the end of the list
- * Note: the settings page writes the key - the script only reads it
+ * Note: the settings page writes the address and the key (and keeps the rest), the script writes only the fallback rate
+ *
+ * currency: exchange rate (fx = 1):
+ * A new rate is taken into use by reading the settings again (they are converted when read, see cfgRead).
+ * The rate is saved to KVS (key priceshift-ext, after the proxy settings) only when it has changed more than 2 %:
+ * a fallback for a failed fetch after a restart (see the settings above). The list is written from memory (the proxy settings are not converted).
+ * The rate is fetched before the prices (at most once an hour, so a retry of a failed price fetch does not fetch it again),
+ * after a failure again in 5 minutes. A failed fetch keeps the previous rate.
  */
-function xRead(res) {
-  let u = "";
-  let k = "";
+function xRead(res, err, msg, fx) {
+  if (fx) {
+    let f = 0;
 
-  try {
-    if (res) {
-      let a = JSON.parse(swapQ(res.value));
-
-      if (typeof a === "object" && a !== null && a[0] === 1 && typeof a[1] === "string") {
-        u = a[1];
-        //v11: key of the proxy in small letters (capital letters are the same) - checked when used, see getPrices
-        k = typeof a[2] === "string" ? a[2].toLowerCase() : "";
-      }
+    try {
+      f = res && res.code === 200 ? JSON.parse(res.body).rates[_.c.c.cur] : 0;
+    } catch (e) {
+      f = 0;
     }
-  } catch (err) {
-    log("invalid config priceshift-ext: " + err);
-  }
+    res = null;
 
-  if ((u !== _.c.x.px || k !== _.c.x.pk) && _.c.c.g === "px") {
-    //Address has changed -> old prices are no longer valid (like when the country changes, see cfgRead)
-    _.p = ["", ""];
-    _.s.p[0].ts = 0;
-    _.s.p[1].ts = 0;
-    _.s.errCnt = 0;
-  }
+    if (!(typeof f === "number" && f > 0)) {
+      f = 0;
+    }
 
-  _.c.x.px = u;
-  _.c.x.pk = k;
-  xOK = true;
+    fxN = epoch() + (f ? 3600 : 300);
+
+    if (!f) {
+      log("rate not received: " + err);
+    } else if (!(Math.abs(f / fxS - 1) <= 0.02)) {
+      fxS = f;
+      Shelly.call("KVS.Set", { key: "priceshift-ext", value: swapQ(JSON.stringify([1, _.c.x.px, _.c.x.pk, f, _.c.c.cur])) });
+    }
+
+    if (f && f !== _.s.fx) {
+      _.s.fx = f;
+      cfgReq = (1 << CNST.INST_COUNT) - 1;
+    }
+  } else {
+    let u = "";
+    let k = "";
+
+    try {
+      if (res) {
+        let a = JSON.parse(swapQ(res.value));
+
+        if (typeof a === "object" && a !== null && a[0] === 1 && typeof a[1] === "string") {
+          u = a[1];
+          //v11: key of the proxy in small letters (capital letters are the same) - checked when used, see getPrices
+          k = typeof a[2] === "string" ? a[2].toLowerCase() : "";
+          //currency: fallback rate [rate, currency] after the proxy settings - only for the currency in use
+          if (_.c.c.cur != "EUR" && a[4] === _.c.c.cur && a[3] > 0) {
+            fxS = a[3];
+            if (!_.s.fx) {
+              //The settings are read again and converted with it (see cfgRead)
+              _.s.fx = fxS;
+              cfgReq = (1 << CNST.INST_COUNT) - 1;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      log("invalid config priceshift-ext: " + e);
+    }
+
+    if ((u !== _.c.x.px || k !== _.c.x.pk) && _.c.c.g === "px") {
+      //Address has changed -> old prices are no longer valid (like when the country changes, see cfgRead)
+      _.p = ["", ""];
+      _.s.p[0].ts = 0;
+      _.s.p[1].ts = 0;
+      _.s.errCnt = 0;
+    }
+
+    _.c.x.px = u;
+    _.c.x.pk = k;
+    xOK = true;
+  }
 
   loopRunning = false;
   Timer.set(500, false, loop);
@@ -559,7 +624,7 @@ function getKvsKey(inst, old) {
  *
  * Settings are saved as a list of values in a fixed order, without the names of the settings. The first value is the version of the format.
  *   instance: [1,en,mode,[m0.c],[m1.l],[m2.p,c,l,s,m,ps,pe,ps2,pe2,c2,s2],b,e,o,f,fc,i,m,oc,q]
- *   common:   [1,g,vat,day,night,names,cnt,hist,tt,ss,se,ds,de,th,wd,dw,nw]
+ *   common:   [1,g,vat,day,night,names,cnt,hist,tt,ss,se,ds,de,th,wd,dw,nw,cur]
  * Texts are written with ' instead of " (see swapQ), for example [1,'fi',25.5,0,0,['Boiler','-','-'],1,24]
  *
  * Why: Shelly allows 253 bytes for a value in KVS and counts every " and \ as two (measured with firmware 2.0.1).
@@ -585,7 +650,7 @@ function pack(inst, c) {
   let m = c.m2;
 
   return swapQ(JSON.stringify(inst < 0
-    ? [1, c.g, c.vat, c.day, c.night, c.names, c.cnt, c.hist, c.tt, c.ss, c.se, c.ds, c.de, c.th, c.wd, c.dw, c.nw]
+    ? [1, c.g, c.vat, c.day, c.night, c.names, c.cnt, c.hist, c.tt, c.ss, c.se, c.ds, c.de, c.th, c.wd, c.dw, c.nw, c.cur]
     : [1, c.en, c.mode, [c.m0.c], [c.m1.l], [m.p, m.c, m.l, m.s, m.m, m.ps, m.pe, m.ps2, m.pe2, m.c2, m.s2], c.b, c.e, c.o, c.f, c.fc, c.i, c.m, c.oc, c.q]));
 }
 
@@ -604,7 +669,7 @@ function unpack(inst, value) {
   }
 
   if (inst < 0) {
-    return { g: a[1], vat: a[2], day: a[3], night: a[4], names: a[5], cnt: a[6], hist: a[7], tt: a[8], ss: a[9], se: a[10], ds: a[11], de: a[12], th: a[13], wd: a[14], dw: a[15], nw: a[16] };
+    return { g: a[1], vat: a[2], day: a[3], night: a[4], names: a[5], cnt: a[6], hist: a[7], tt: a[8], ss: a[9], se: a[10], ds: a[11], de: a[12], th: a[13], wd: a[14], dw: a[15], nw: a[16], cur: a[17] };
   }
 
   let m = a[5] || [];
@@ -971,6 +1036,12 @@ function chkConfig(inst, prev, callback) {
       target.th = target.th === -1 ? 0 : 4;
       count++;
     }
+    //currency: new - a currency of the settings page, anything else is EUR (also "", the euro in the test versions).
+    //A code without an ECB rate (EUR itself, or for example GBP) would stop the price fetches, as no rate would be received (see loop)
+    if (!(typeof target.cur === "string" && target.cur.length === 3 && ",EUR,SEK,NOK,DKK,PLN,CZK,HUF,RON,CHF".indexOf("," + target.cur) >= 0)) {
+      target.cur = "EUR";
+      count++;
+    }
     if (!(target.ss % 1 == 0 && target.ss % 100 >= 1 && target.ss % 100 <= 31 && target.ss >= 101 && target.ss <= 1231)) {
       target.ss = 1101;
       count++;
@@ -999,6 +1070,16 @@ function chkConfig(inst, prev, callback) {
     //Note: zero would cause an endless loop when selecting the cheapest hours
     if (!(target.m2.p >= 1 || target.m2.p == -1 || target.m2.p == -2)) {
       target.m2.p = 24;
+      count++;
+    }
+    //currency: 9999 and 99999 are also the limits that are not in use (-999 and 999), as the values of a currency with small
+    //units can have more digits (for example HUF)
+    if (target.m2.l === -9999 || target.m2.l === -99999) {
+      target.m2.l = -999;
+      count++;
+    }
+    if (target.m2.m === 9999 || target.m2.m === 99999) {
+      target.m2.m = 999;
       count++;
     }
   }
@@ -1060,6 +1141,8 @@ function cfgRead(res, err, msg, inst) {
   let key = getKvsKey(inst, cfgOld);
   //Active country (to see if it changes)
   let g = _.c.c.g;
+  //currency: active currency (to see if it changes)
+  let cu = _.c.c.cur;
   //Previous config (used for missing values)
   let prev = inst < 0 ? _.c.c : _.c.i[inst];
 
@@ -1105,10 +1188,6 @@ function cfgRead(res, err, msg, inst) {
     }
   }
 
-  if (typeof USER_CONFIG == 'function') {
-    USER_CONFIG(inst, true);
-  }
-
   chkConfig(inst, prev, function (ok) {
     //Common config or instance
     if (inst < 0) {
@@ -1130,6 +1209,24 @@ function cfgRead(res, err, msg, inst) {
         _.s.pd = 0;
       }
 
+      //currency: new currency -> the rate is read and fetched again (prices wait for it, see loop)
+      //The settings page sends the rate it used for the conversion (fx), so the settings are converted at once
+      if (cu != _.c.c.cur) {
+        _.s.fx = _.c.c.cur != "EUR" ? (fxP > 0 ? fxP : 0) : 1;
+        fxN = 0;
+        fxS = 0;
+      }
+      //currency: transfer fees from the local currency to EUR at the rate of the day (KVS keeps the local currency)
+      let c = _.c.c;
+      if (c.cur != "EUR" && _.s.fx) {
+        c.day /= _.s.fx;
+        c.night /= _.s.fx;
+        if (c.dw !== null) {
+          c.dw /= _.s.fx;
+          c.nw /= _.s.fx;
+        }
+      }
+
       //VAT or transfer fees may have changed -> statistics are updated by the loop (see statsReq)
       statsReq = 3;
 
@@ -1139,6 +1236,28 @@ function cfgRead(res, err, msg, inst) {
       _.si[inst].configOK = ok ? 1 : 0;
       _.si[inst].chkTs = 0; //To run the logic again with new settings
       _.si[inst].oe = -1;
+
+      //currency: price limits from the local currency to EUR (not "avg" or the limits that are not in use: exactly -999 and 999 -
+      //other values over 999 are normal in a currency with small units, for example HUF)
+      let ci = _.c.i[inst];
+      if (_.c.c.cur != "EUR" && _.s.fx) {
+        if (typeof ci.m1.l === "number") {
+          ci.m1.l /= _.s.fx;
+        }
+        if (typeof ci.m2.l === "number" && ci.m2.l !== -999) {
+          ci.m2.l /= _.s.fx;
+        }
+        if (typeof ci.m2.m === "number" && ci.m2.m !== 999) {
+          ci.m2.m /= _.s.fx;
+        }
+      }
+    }
+
+    //currency: a user script gets the settings when they are checked and converted (before: before the check), so the
+    //fees and limits in memory are always in EUR in it, like when it is called before the logic (see logic()).
+    //Its changes are in memory only (before: saved with the settings, if the check saved them)
+    if (typeof USER_CONFIG == 'function') {
+      USER_CONFIG(inst, true);
     }
 
     loopRunning = false;
@@ -1222,15 +1341,22 @@ function loop() {
       //v11: new - settings of external parts (address of an own price proxy)
       Shelly.call('KVS.Get', { key: "priceshift-ext" }, xRead);
 
+    } else if (_.c.c.cur != "EUR" && _.s.timeOK && epoch() >= fxN && (!_.s.fx || pricesNeeded(0) || pricesNeeded(1))) {
+      //currency: new - exchange rate of the day (ECB reference rates), only just before the prices are fetched
+      //(or when there is no rate) - it changes little during a day and has little effect on the control
+      //The answer goes to xRead with userdata 1 (fx): no function of its own, it would take memory all the time (see xRead)
+      Shelly.call("HTTP.Request", { method: "GET", url: "https://api.frankfurter.dev/v1/latest?from=EUR&to=" + _.c.c.cur, timeout: 5, ssl_ca: "*" }, xRead, 1);
+
     } else if (tst) {
       //v11: new - check of a price source address (r=t), see getPrices
       getPrices(2);
 
-    } else if (pricesNeeded(0)) {
+    } else if (_.s.fx && pricesNeeded(0)) {
       //Prices for today
+      //currency: only when the rate is known (the limits in the local currency can't be compared before it) - always 1 with EUR
       getPrices(0);
 
-    } else if (pricesNeeded(1)) {
+    } else if (_.s.fx && pricesNeeded(1)) {
       //Prices for tomorrow
       getPrices(1);
 
@@ -2713,6 +2839,8 @@ function onServerRequest(request, response) {
 
     } else if (params.r === "r") {
       //r = reload settings
+      //currency: rate of a new currency from the settings page (see cfgRead)
+      fxP = Number(params.fx) || 0;
       if (inst >= 0 && inst < instCnt) {
         //Just one instance
         log("config changed for #" + (inst + 1));
@@ -2787,7 +2915,8 @@ function onServerRequest(request, response) {
         } else if ((k == "m2.c" || k == "m2.c2") && s !== "" && x >= 0 && x <= 24) {
           v[k] = x;
 
-        } else if ((k == "m1.l" || k == "m2.l" || k == "m2.m") && (s === "avg" || (s !== "" && x > -1000 && x < 1000))) {
+        } else if ((k == "m1.l" || k == "m2.l" || k == "m2.m") && (s === "avg" || (s !== "" && x > -100000 && x < 100000))) {
+          //currency: 5 digits as on the settings page (in a currency with small units, the limits are large numbers)
           v[k] = s === "avg" ? s : x;
 
         } else if (k == "o") {

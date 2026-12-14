@@ -49,9 +49,10 @@ When `USER_OVERRIDE` is called, `st` and the parameter `cmd` are already final: 
 | `enCnt` | number of controls in use |
 | `tz`, `tzh` | time zone as text, e.g. `+02:00` (with UTC `Z`), and the difference to UTC in hours |
 | `errCnt` | number of failed price requests in a row (`0` = the latest request succeeded) |
+| `fx` | exchange rate of the currency, see below |
 | `p[0]`, `p[1]` | summary of the prices of today and tomorrow, see below |
 
-Summary of the prices `_.s.p[0]` (today) and `_.s.p[1]` (tomorrow). The prices are c/kWh, with VAT and transfer fees.
+Summary of the prices `_.s.p[0]` (today) and `_.s.p[1]` (tomorrow). The prices are c/kWh in euros, with VAT and transfer fees.
 
 | Field | Meaning |
 | --- | --- |
@@ -61,12 +62,24 @@ Summary of the prices `_.s.p[0]` (today) and `_.s.p[1]` (tomorrow). The prices a
 | `now` | average price of the current hour (today only) |
 | `low`, `high`, `avg` | lowest and highest hourly price and the average price of the day |
 
+The prices and settings are always in euros in the add-ons, even if another [currency](manual.md#currency) has been selected in the settings. The rate is in the field `_.s.fx`: how many units of the selected currency one euro is. With the euro it is `1`. With another currency, the script takes the saved fallback rate into use at start and fetches a new rate before the prices are fetched.
+
+`_.s.fx` is `0` only in two situations: the currency has been changed elsewhere than on the settings page and the new rate has not been received yet, or the script starts for the first time with a new currency and the rate service does not answer. Don't convert the prices then:
+
+```js
+if (_.s.fx > 0) {
+  let nowLocal = _.s.p[0].now * _.s.fx;
+}
+```
+
+The ready add-ons don't use the rate.
+
 ## Settings `_.c`
 
 - `_.c.c`: common settings (e.g. `vat`, `day`, `night`, `names`, `cnt`)
 - `_.c.i[inst]`: settings of the control (e.g. `en`, `mode`, `m0.c`, `m1.l`, `m2.c`, `o`, `i`, `q`)
 
-The meanings of the fields are the same as in the settings script [`priceshift-kvs-config.js`](../dist/tools/priceshift-kvs-config.js) and in [unpack.md](unpack.md). `USER_CONFIG` can change the settings in memory, for example the number of cheapest hours `_.c.i[inst].m2.c`. The change is not saved to the memory of the device (KVS).
+The meanings of the fields are the same as in the settings script [`priceshift-kvs-config.js`](../dist/tools/priceshift-kvs-config.js) and in [unpack.md](unpack.md). `USER_CONFIG` can change the settings in memory, for example the number of cheapest hours `_.c.i[inst].m2.c`. The change is not saved to the memory of the device (KVS). The transfer fees and price limits are in euros also with another currency.
 
 ## Prices
 

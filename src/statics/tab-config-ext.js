@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -35,6 +35,8 @@
   let xOld = null;
   /** Key of the proxy saved in the device ("" = none) */
   let kOld = "";
+  /** currency: rest of the list priceshift-ext after the key (fallback rate of the script, see xUpdate) */
+  let xT = [];
   /** Address of the latest check (r=t), "" = no check */
   let xChk = "";
 
@@ -127,7 +129,7 @@
     qs("tt-n").innerHTML = `(${(v & 511) == 127 ? `${t("joka päivä")} ${h(m[3])}-${h(m[2])}` : t("muu aika")})`
       //v11: fees of the other days (dw, nw) and the days (not in the mask), if they are set with priceshift-kvs-transfer-fees.js
       //and there are other days. Then the fees are not edited on this page (see tab-config.js)
-      + (c.nw != null && (v & 127) != 127 ? `<br>${t("Muut päivät")} (${wdText(~v & 127)}): ${t("päivä")} ${c.dw} c/kWh, ${t("muu")} ${c.nw} c/kWh` : "");
+      + (c.nw != null && (v & 127) != 127 ? `<br>${t("Muut päivät")} (${wdText(~v & 127)}): ${t("päivä")} ${lc(c.dw)} ${CU}, ${t("muu")} ${lc(c.nw)} ${CU}` : "");
   };
 
   /**
@@ -210,6 +212,8 @@
         let a = JSON.parse(xQ(res.data.value));
         xOld = typeof a[1] == "string" ? a[1] : "";
         kOld = typeof a[2] == "string" ? a[2] : "";
+        //currency: the rest of the list (fallback rate of the script) is kept when saved
+        xT = a.slice(3);
       } catch (err) {
         //Key is missing -> no address
       }
@@ -322,7 +326,7 @@
     k = k == "****" ? kOld : k;
 
     if ((u != xOld || k != kOld) && (u == "" || xValid(u)) && kValid(k)) {
-      let res = await getData(`${SRV}/rpc/KVS.Set?key="priceshift-ext"&value="${encodeURIComponent(xQ(JSON.stringify(k ? [1, u, k] : [1, u])))}"`);
+      let res = await getData(`${SRV}/rpc/KVS.Set?key="priceshift-ext"&value="${encodeURIComponent(xQ(JSON.stringify(k || xT[0] ? [1, u, k, ...xT] : [1, u])))}"`);
 
       if (res.code == 200) {
         xOld = u;

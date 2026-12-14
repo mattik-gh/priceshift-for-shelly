@@ -49,9 +49,10 @@ Kun `USER_OVERRIDE` kutsutaan, `st` ja `cmd`-parametri ovat jo lopulliset: käsi
 | `enCnt` | käytössä olevien ohjausten määrä |
 | `tz`, `tzh` | aikavyöhyke tekstinä, esim. `+02:00` (UTC:llä `Z`), ja tuntiero UTC:hen |
 | `errCnt` | hintahaun peräkkäisten virheiden määrä (`0` = viimeisin haku onnistui) |
+| `fx` | valuutan kurssi, ks. alla |
 | `p[0]`, `p[1]` | tämän päivän ja huomisen hintojen yhteenveto, ks. alla |
 
-Hintojen yhteenveto `_.s.p[0]` (tänään) ja `_.s.p[1]` (huominen). Hinnat ovat c/kWh, ja niissä on mukana ALV ja siirtomaksut.
+Hintojen yhteenveto `_.s.p[0]` (tänään) ja `_.s.p[1]` (huominen). Hinnat ovat c/kWh euroina, ja niissä on mukana ALV ja siirtomaksut.
 
 | Kenttä | Merkitys |
 | --- | --- |
@@ -61,12 +62,24 @@ Hintojen yhteenveto `_.s.p[0]` (tänään) ja `_.s.p[1]` (huominen). Hinnat ovat
 | `now` | kuluvan tunnin keskihinta (vain tänään) |
 | `low`, `high`, `avg` | päivän halvin ja kallein tuntihinta sekä keskihinta |
 
+Hinnat ja asetukset ovat lisäosissa aina euroina, vaikka asetuksissa olisi valittu muu [valuutta](manual.fi.md#valuutta). Kurssi on kentässä `_.s.fx`: montako valitun valuutan yksikköä on yksi euro. Eurolla se on `1`. Muulla valuutalla skripti ottaa käynnistyksessä käyttöön tallennetun varakurssin ja hakee uuden kurssin ennen hintojen hakua.
+
+`_.s.fx` on `0` vain kahdessa tilanteessa: valuutta on vaihdettu muualla kuin asetussivulla eikä uutta kurssia ole vielä saatu, tai skripti käynnistyy ensimmäistä kertaa uudella valuutalla eikä kurssipalvelu vastaa. Älä silloin muunna hintoja:
+
+```js
+if (_.s.fx > 0) {
+  let nowLocal = _.s.p[0].now * _.s.fx;
+}
+```
+
+Valmiit lisäosat eivät käytä kurssia.
+
 ## Asetukset `_.c`
 
 - `_.c.c`: yleiset asetukset (esim. `vat`, `day`, `night`, `names`, `cnt`)
 - `_.c.i[inst]`: ohjauksen asetukset (esim. `en`, `mode`, `m0.c`, `m1.l`, `m2.c`, `o`, `i`, `q`)
 
-Kenttien merkitykset ovat samat kuin asetusskriptissä [`priceshift-kvs-config.js`](../dist/tools/priceshift-kvs-config.js) ja tiedostossa [unpack.fi.md](unpack.fi.md). `USER_CONFIG` voi muuttaa asetuksia muistissa, esimerkiksi halvimpien tuntien määrää `_.c.i[inst].m2.c`. Muutos ei tallennu laitteen muistiin (KVS).
+Kenttien merkitykset ovat samat kuin asetusskriptissä [`priceshift-kvs-config.js`](../dist/tools/priceshift-kvs-config.js) ja tiedostossa [unpack.fi.md](unpack.fi.md). `USER_CONFIG` voi muuttaa asetuksia muistissa, esimerkiksi halvimpien tuntien määrää `_.c.i[inst].m2.c`. Muutos ei tallennu laitteen muistiin (KVS). Siirtomaksut ja hintarajat ovat euroina myös muulla valuutalla.
 
 ## Hinnat
 

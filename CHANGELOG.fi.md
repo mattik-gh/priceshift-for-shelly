@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 In English: [CHANGELOG.md](CHANGELOG.md) (versions 10.0.0 and 11.x)
 
+## [11.1.0] - 14.12.2026
+
+### Uudet ominaisuudet
+- **Valuutta**: uusi yleinen asetus, joka määrittää hintojen, siirtomaksujen ja hintarajojen valuutan. Vaihtoehdot ovat EUR (oletus), SEK, NOK, DKK, PLN, CZK, HUF, RON ja CHF. Kurssi on Euroopan keskuspankin viitekurssi, jonka skripti hakee Frankfurter-palvelusta juuri ennen hintoja. Kurssi tallennetaan myös laitteeseen varakurssiksi, joten hinnat ja ohjaus toimivat, vaikka kurssipalvelu ei vastaisi. Kun valuutan vaihtaa asetussivulla, lomakkeen maksut ja rajat muunnetaan uuteen valuuttaan. Ohjaus lasketaan sisäisesti edelleen euroina, joten valuutta ei vaikuta siihen suoraan. Ks. [Käsikirja: Valuutta](docs/manual.fi.md#valuutta).
+- **Uudet tilakentät** `s.fx` ja `c.cur`: valuutan kurssi, eurolla `1`, ja valittu valuutta. Tila `r=s`, lisäosien `_`-olio ja hintaproxyn muoto pysyvät euroina. Lisäosa saa paikallisen valuutan kertomalla kurssilla `_.s.fx`. Ks. [docs/addons.fi.md](docs/addons.fi.md#yleinen-tila-_s).
+- **Loppumerkki**: jokaisen jaetun skriptin viimeinen rivi on `//end`, myös lisäosaversioissa, apuskripteissä ja hintaproxyissa. Jos rivi puuttuu, skripti on katkennut. Ks. [Käsikirja: Asennus ja päivitys](docs/manual.fi.md#asennus-ja-päivitys).
+
+### Muuttunut toiminta
+- **Pyynnön `r=w` hintarajat**: -99999,99...99999,99 kuten asetussivulla, ennen -999,99...999,99. Tarpeen valuutoissa, joissa hinnat ovat suuria lukuja.
+- **Aina päällä -rajan ja maksimihinnan arvot 9999 ja 99999**, myös negatiivisina, tallennetaan ei käytössä -arvoiksi -999 ja 999.
+- **Lisäosaversioissa asetussivulla ei ole vihjeitä**, jotta skripti ei ylitä Shellyn asettamaa kokorajoitusta.
+- **Hintaproxyt**: versio 11.1.0, sama kuin pääskriptillä. Shellyssä huomisen hintojen tarkistus tehdään laiteohjelmistolla 2.2.0 ja uudemmilla aina, ellei sitä ole kytketty pois asetuksella `recheck: false`, koska niiden muistilukemat eivät kerro todellista käyttöä. Aiemmin suuri lukema saattoi jättää tarkistuksen pois pysyvästi. Nord Pool -proxy jäsentää hinnat osissa, joiden välissä laite saa vuoron, ja vastaa jäsennyksen ajan hintapyyntöihin 503 ja otsakkeella `Retry-After` 10 s. Aiemmin jäsennys kesti Shellyssä noin 4 sekuntia yhtäjaksoisesti, eikä laite vastannut sillä aikaa muuhun. Node.js:llä ja Home Assistantissa ei muita toiminnallisia muutoksia.
+- **Hintaproxyjen koodi tiivistetään** kuten lisäosaversioissa: jaetuissa tiedostoissa (`dist/proxy/`) alun kuvaus ja asetukset ovat ennallaan selkokielisinä, mutta koodiosa on tiivistetty. Tiedostot ovat alle puolet aiemmasta. Luettava lähdekoodi on tiedostossa `src/proxy/proxy.js`.
+
+### Huomioitavaa päivittäessä
+- **Tarvitseeko päivittää?** Pääskriptin uusi toiminto on tuki muille valuutoille kuin eurolle. Jos käytät euroa, päivitys versiosta 11.0.0 ei ole tarpeen.
+- **Paluu versioon 11.0.0 tai aiempaan:** jos olet valinnut muun valuutan kuin euron, anna siirtomaksut ja hintarajat silloin uudelleen euroina.
+- **Oma ohjelma tai skripti, joka kirjoittaa asetuksia suoraan KVS-muistiin:** yleisissä asetuksissa on uusi viimeinen arvo `cur`, valuutan tunnus, esimerkiksi `EUR` tai `SEK`. Listan lopusta puuttuva arvo saa oletusarvon. Muulla valuutalla avaimessa `priceshift-ext` on myös varakurssi, ja avain on silloin olemassa myös ilman proxyn osoitetta.
+
 ## [11.0.0] - 7.12.2026
 
 **PriceShift**: uusi nimi, ennen shelly-porssisahkon muokattu versio ([@mattik-gh](https://github.com/mattik-gh)). Perustuu Jussi Isotalon shelly-porssisahkon versioon 3.4.0. Versionumerointi jatkuu muokatun version 10.0.0 jälkeen.

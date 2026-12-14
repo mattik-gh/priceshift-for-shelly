@@ -239,6 +239,14 @@ describe('asetussivu: oma hintaproxy (v11)', () => {
     assert.deepEqual(p.calls, []);
   });
 
+  test('valuuttakokeilu: tallennus säilyttää listan lopun (skriptin varakurssi)', async () => {
+    const p = extPage({ g: 'px', kvs: "[1,'http://192.168.1.50/old','',11.2,'SEK']" });
+    await p.flush();
+    p.el('px').value = 'http://192.168.1.50/new';
+    assert.equal(await p.click('save'), false);
+    assert.equal(kvsValue(p.calls[0]), `[1,'http://192.168.1.50/new','',11.2,'SEK']`);
+  });
+
   test('tallennus: muu maa ei vaadi osoitetta, tyhjennetty osoite tallennetaan', async () => {
     const p = extPage({ g: 'fi', kvs: "[1,'http://192.168.1.50/old']" });
     await p.flush();

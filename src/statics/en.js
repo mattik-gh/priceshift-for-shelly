@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -99,8 +99,10 @@ TR = {
   "Ohjaus|sarake": "Output",
   "Ei vielä tiedossa": "Not yet known",
   "Tila ei tiedossa (%s)": "Status unknown (%s)",
-  "%s - ohjaus päällä&#10;%s c/kWh (energia %s + siirto %s)": "%s - output on&#10;%s c/kWh (energy %s + transfer %s)",
-  "%s - ohjaus pois&#10;%s c/kWh (energia %s + siirto %s)": "%s - output off&#10;%s c/kWh (energy %s + transfer %s)",
+  "Valuuttakurssia ei saatu": "Exchange rate not received",
+  "kurssia haetaan": "fetching the rate",
+  "%s - ohjaus päällä&#10;%s %s (energia %s + siirto %s)": "%s - output on&#10;%s %s (energy %s + transfer %s)",
+  "%s - ohjaus pois&#10;%s %s (energia %s + siirto %s)": "%s - output off&#10;%s %s (energy %s + transfer %s)",
   "Ohjaus päällä %s - %s (%s)": "Output on %s - %s (%s)",
   "Jakso %s - %s": "Period %s - %s",
 

@@ -166,7 +166,8 @@ describe('asetusten muuttaminen HTTP-pyynnöllä (r=w)', () => {
     ['tuntimäärä liian suuri', 'i=0&m2.c=25'],
     ['tuntimäärä ääretön', 'i=0&m2.c=Infinity'],
     ['hintaraja tekstinä', 'i=0&m1.l=halpa'],
-    ['hintaraja liian suuri', 'i=0&m2.m=1000'],
+    ['hintaraja liian suuri', 'i=0&m2.m=100000'],
+    ['hintaraja liian pieni', 'i=0&m1.l=-100000'],
     ['lähtö tekstinä', 'i=0&o=a'],
     ['lähtö desimaalina', 'i=0&o=1.5'],
     ['lähtö negatiivinen', 'i=0&o=-1'],
@@ -191,6 +192,14 @@ describe('asetusten muuttaminen HTTP-pyynnöllä (r=w)', () => {
       assert.equal(sim.kvs.get('priceshift-1'), before);
     });
   }
+
+  test('hintaraja viidellä numerolla kuten asetussivulla (valuutta)', () => {
+    const sim = boot({ start: START, inst: { mode: 1, m1: { l: 5 } } });
+    assert.equal(write(sim, 'i=0&m1.l=-99999.99&m2.l=12345.67&m2.m=99999.99'), 204);
+    assert.equal(sim.cfg(0).m1.l, -99999.99);
+    assert.equal(sim.cfg(0).m2.l, 12345.67);
+    assert.equal(sim.cfg(0).m2.m, 99999.99);
+  });
 
   test('laite rajaa tuntimäärän jakson pituuteen, vaikka pyyntö antaa suuremman', () => {
     const sim = boot({ start: START, inst: { mode: 2, m2: { p: 6, c: 2 } }, price: (e, d) => d.getHours() + 1 });

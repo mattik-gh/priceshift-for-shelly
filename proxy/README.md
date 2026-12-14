@@ -41,7 +41,7 @@ The proxy gets today's prices at startup and tomorrow's at about 13:30-13:40 Cen
 
 Tomorrow's prices are fetched from the source once more at 23:50 + a device-specific delay (local time of the area), so a possible late correction is taken into use before the day changes. The main script checks today's prices after midnight and gets the fresh time of the request. The kept prices are replaced only when the new ones are parsed and checked; if the check fails, the old prices stay in use and the check is not tried again. Late corrections are rare, so the check can also be turned off (setting `recheck: false`, on Node.js `--recheck false`); then tomorrow's prices are fetched only once in the afternoon.
 
-On a Shelly the check is skipped if the memory peak of the script is already over 23 000 bytes: during the check the prices of three days are in memory instead of two, which raises the peak by about 0.8 kB. It is better to skip the check than to reach the memory limit, as the prices fetched in the afternoon are valid. A skipped check is shown as a negative `rfTs` in the status and in the console.
+On a Shelly the check is skipped if the memory peak of the script is already over 23 000 bytes: during the check the prices of three days are in memory instead of two, which raises the peak by about 0.8 kB. It is better to skip the check than to reach the memory limit, as the prices fetched in the afternoon are valid. A skipped check is shown as a negative `rfTs` in the status and in the console. On firmware 2.2.0 and newer the check is always done, unless it has been turned off with the setting `recheck: false`, because their memory readings do not tell the real use (new in version 11.1.0). The measured memory need of the proxy during the check fits in the device when the proxy is the only large script on it.
 
 The response of ENTSO-E does not fit into the script memory of a Shelly. The request alone takes about 22 kB of the 25 kB script memory of the Shelly, where the request to Nord Pool takes about 17 kB. On a Shelly the ENTSO-E proxy stops with an error (`stop`: `Node.js only`) and makes no requests.
 
@@ -373,6 +373,7 @@ http://192.168.1.50:8780/prices?start=2026-11-01T00:00:00%2b01:00&end=2026-11-02
   | 400 | `not_on_shelly` | JSON or CSV asked from a Shelly proxy (a Shelly gives only the packed format, `f=p`) |
   | 401 | `unauthorized` | the key of the proxy is missing or wrong |
   | 503 | `not_available` | the proxy has just started and has not read its key yet: header `Retry-After` 10 s |
+  | 503 | `not_available` | the Nord Pool proxy is parsing prices: header `Retry-After` 10 s |
   | 503 | `not_available` | the prices of the first day of the range are not there yet: try again later. The header `Retry-After` [s] tells when the proxy gets them (not with a settings error) |
 
 ### Why not on a Shelly
@@ -385,7 +386,7 @@ A Shelly proxy is meant for the PriceShift main scripts, and it gives only the p
 
 ## Load and memory
 
-A proxy Shelly serves main scripts with a light load: a packed answer takes about 0.3 seconds, and getting and parsing the prices from Nord Pool about 4 seconds a day. During that time the device does not answer other requests. The times were measured on Pro 2 gen2 and Outdoor Plug S gen3. Shelly 1 gen4 is faster: a packed answer about 0.2 seconds and parsing about 3 seconds a day. The response of Energy-Charts is small, so its request and parsing are lighter, and the memory peak is about 13-14 kB. ENTSO-E answered in 0.4-10 seconds in the tests, and the proxy waits for the answer at most 60 seconds. The check of tomorrow's prices at 23:50 raises the memory peak by about 0.5-0.8 kB, because the cache then has the prices of three days instead of two (see above).
+A proxy Shelly serves main scripts with a light load: a packed answer takes about 0.3 seconds, and getting and parsing the prices from Nord Pool takes about 4 seconds of the device's time a day. The parsing is done in pieces, and between them the device answers other requests and controls its relays. During the parsing, the proxy answers price requests with 503 and the header `Retry-After` 10 s, and the main script gets the prices a moment later. The times were measured on Pro 2 gen2 and Outdoor Plug S gen3. Shelly 1 gen4 is faster: a packed answer about 0.2 seconds and parsing about 3 seconds a day. The response of Energy-Charts is small, so its request and parsing are lighter, and the memory peak is about 13-14 kB. ENTSO-E answered in 0.4-10 seconds in the tests, and the proxy waits for the answer at most 60 seconds. The check of tomorrow's prices at 23:50 raises the memory peak by about 0.5-0.8 kB, because the cache then has the prices of three days instead of two (see above).
 
 In the packed form, a proxy Shelly easily serves dozens of main scripts. The answer is light (about 0.3 seconds), and the main scripts get the prices at different times, as the time of the request is spread by device. Prices for other applications (JSON, CSV) are given only by a Node.js proxy, see [Prices for other applications](#prices-for-other-applications).
 

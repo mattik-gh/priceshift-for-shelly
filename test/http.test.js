@@ -479,7 +479,7 @@ describe('värimaailma (v11)', () => {
     }
     const old = boot({ start: '2026-11-03T10:00:00', kvs: { priceshift: "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22]" } });
     assert.equal(old.status(0).c.th, 0);
-    assert.equal(old.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,0,127,null,null]", 'täydennetty lista tallennettu');
+    assert.equal(old.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,0,127,null,null,'EUR']", 'täydennetty lista tallennettu');
   });
 
   test('värimaailma: uusi asennus hiekka, päivitys versiosta 3.x tai 10.0.0 vihreä kuten ennen, oma valinta säilyy', () => {
@@ -492,14 +492,14 @@ describe('värimaailma (v11)', () => {
     };
     const fresh = start({});
     assert.equal(fresh.status(0).c.th, 4, 'uusi asennus');
-    assert.equal(fresh.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,4,127,null,null]");
+    assert.equal(fresh.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,4,127,null,null,'EUR']");
 
     const v3 = start({ porssi: JSON.stringify({ g: 'fi', vat: 25.5, day: 0, night: 0, names: ['-'] }) });
     assert.equal(v3.status(0).c.th, 0, 'päivitys versiosta 3.x');
 
     const v10 = start({ priceshift: "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22]" });
     assert.equal(v10.status(0).c.th, 0, 'päivitys versiosta 10.0.0');
-    assert.equal(v10.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,0,127,null,null]", 'vihreä tallennetaan laitteelle');
+    assert.equal(v10.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,0,127,null,null,'EUR']", 'vihreä tallennetaan laitteelle');
 
     for (const th of [0, 1, 2, 3, 4]) {
       const own = start({ priceshift: `[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,${th}]` });

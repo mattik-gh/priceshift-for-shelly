@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -566,6 +566,38 @@ const upload = async (files = []) => {
 }
 
 /**
+ * currency: hint of a setting on the settings page: <b class="ph" ...>Name<span>hint</span></b>
+ */
+const HINT = /(<b class="ph"[^>]*>)([^<]*)<span>([\s\S]*?)<\/span><\/b>/g;
+
+/**
+ * currency: versions of the settings page and its translations without the hints of the settings (help texts behind the
+ * names), dist/statics/tab-config.nohint.html and en-config.nohint.js. The add-on versions use them (see after-build.js):
+ * they have more code, and the hints take ~2.7 kB of the script. A translation is left out only if its text is not used
+ * anywhere else on the settings page
+ */
+async function noHints() {
+  const html = (await fs.readFile('./src/statics/tab-config.html')).toString();
+  const texts = new Set();
+  const page = html.replace(HINT, (m, b, name, hint) => {
+    hint.split(/<[^>]+>/).forEach(x => x.trim() && texts.add(x.trim()));
+    return '<b>' + name + '</b>';
+  });
+  const others = page + await fs.readFile('./src/statics/tab-config.js') + await fs.readFile('./src/statics/tab-config-ext.js');
+  const en = (await fs.readFile('./src/statics/en-config.js')).toString().split('\n').filter(line => {
+    const m = line.match(/^\s*("(?:[^"\\]|\\.)*"):/);
+    return !(m && texts.has(JSON.parse(m[1])) && !others.includes(JSON.parse(m[1])));
+  }).join('\n');
+
+  await fs.mkdir('./dist/nohint');
+  await fs.writeFile('./dist/nohint/tab-config.html', page);
+  await fs.writeFile('./dist/nohint/en-config.js', en);
+  await createDistFile('./dist/nohint/tab-config.html', './dist/statics/tab-config.nohint.html', false);
+  await createDistFile('./dist/nohint/en-config.js', './dist/statics/en-config.nohint.js', false);
+  await fs.rm('./dist/nohint', { recursive: true });
+}
+
+/**
  * Builds and creates ./dist files from all ./src files
  */
 const build = async (files = []) => {
@@ -589,6 +621,9 @@ const build = async (files = []) => {
     }
     await createDistFile(filePath, distPath, false);
   }
+
+  //currency: the settings page without the hints for the add-on versions (see noHints)
+  await noHints();
 
 
   //Shelly files (build all or provided ones)

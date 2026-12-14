@@ -41,7 +41,7 @@ Proxy hakee tämän päivän hinnat käynnistyessä ja huomisen noin klo 13:30-1
 
 Huomisen hinnat haetaan lähteestä vielä kerran klo 23:50 + laitekohtainen viive (alueen aikaa), jolloin mahdollinen myöhäinen korjaus tulee käyttöön ennen vuorokauden vaihtumista. Pääskripti tarkistaa tämän päivän hinnat keskiyön jälkeen ja saa tuoreen hakuajan. Tallessa olevat hinnat korvataan vasta, kun uudet on jäsennetty ja tarkistettu; jos tarkistus epäonnistuu, vanhat hinnat jäävät käyttöön eikä tarkistusta yritetä uudelleen. Myöhäiset korjaukset ovat harvinaisia, joten tarkistuksen voi myös ottaa pois käytöstä (asetus `recheck: false`, Node.js:llä `--recheck false`), jolloin huomisen hinnat haetaan vain kerran iltapäivällä.
 
-Shellyssä tarkistus jätetään väliin, jos skriptin muistihuippu on jo yli 23 000 tavua: tarkistuksen aikana muistissa on kolmen päivän hinnat kahden sijaan, mikä nostaa huippua noin 0,8 kt. On parempi jättää tarkistus tekemättä kuin päästä muistin rajalle, sillä iltapäivällä haetut hinnat ovat voimassa. Väliin jätetty tarkistus näkyy tilassa negatiivisena `rfTs`-arvona ja konsolissa.
+Shellyssä tarkistus jätetään väliin, jos skriptin muistihuippu on jo yli 23 000 tavua: tarkistuksen aikana muistissa on kolmen päivän hinnat kahden sijaan, mikä nostaa huippua noin 0,8 kt. On parempi jättää tarkistus tekemättä kuin päästä muistin rajalle, sillä iltapäivällä haetut hinnat ovat voimassa. Väliin jätetty tarkistus näkyy tilassa negatiivisena `rfTs`-arvona ja konsolissa. Laiteohjelmistolla 2.2.0 ja uudemmilla tarkistus tehdään aina, ellei sitä ole kytketty pois asetuksella `recheck: false`, koska niiden muistilukemat eivät kerro todellista käyttöä (uusi versiossa 11.1.0). Proxyn mitattu muistintarve tarkistuksen aikana mahtuu laitteeseen, kun proxy on laitteen ainoa iso skripti.
 
 ENTSO-E:n vastaus ei mahdu Shellyn skriptimuistiin. Pelkkä haku vie noin 22 kt Shellyn 25 kt:n skriptimuistista, kun Nord Poolin haku vie noin 17 kt. Shellyssä ENTSO-E-proxy pysähtyy virheeseen (`stop`: `Node.js only`) eikä tee hakuja.
 
@@ -373,6 +373,7 @@ http://192.168.1.50:8780/prices?start=2026-11-01T00:00:00%2b01:00&end=2026-11-02
   | 400 | `not_on_shelly` | JSON tai CSV pyydetty Shelly-proxylta (Shelly antaa vain pakattua muotoa, `f=p`) |
   | 401 | `unauthorized` | proxyn avain puuttuu tai on väärä |
   | 503 | `not_available` | proxy on juuri käynnistynyt eikä ole vielä lukenut avaintaan: otsake `Retry-After` 10 s |
+  | 503 | `not_available` | Nord Pool -proxy jäsentää juuri hintoja: otsake `Retry-After` 10 s |
   | 503 | `not_available` | pyydetyn aikavälin alkupäivän hintoja ei vielä ole: yritä myöhemmin. Otsake `Retry-After` [s] kertoo, milloin proxy hakee ne (ei asetusvirheessä) |
 
 ### Miksi ei Shellyssä
@@ -385,7 +386,7 @@ Shelly-proxy on tarkoitettu PriceShiftin pääskripteille, ja se antaa vain paka
 
 ## Kuorma ja muisti
 
-Proxy-Shelly palvelee pääskriptejä kevyesti: pakattu vastaus kestää noin 0,3 sekuntia, ja hintojen haku ja jäsennys Nord Poolista noin 4 sekuntia päivää kohden. Sen ajan laite ei vastaa muihin pyyntöihin. Ajat on mitattu laitteilla Pro 2 gen2 ja Outdoor Plug S gen3. Shelly 1 gen4 on nopeampi: pakattu vastaus noin 0,2 sekuntia ja jäsennys noin 3 sekuntia päivää kohden. Energy-Chartsin vastaus on pieni, joten sen haku ja jäsennys on kevyempi, ja muistihuippu on noin 13-14 kt. ENTSO-E vastasi kokeiluissa 0,4-10 sekunnissa, ja proxy odottaa vastausta enintään 60 sekuntia. Huomisen hintojen tarkistus klo 23:50 nostaa muistihuippua noin 0,5-0,8 kt, koska välimuistissa on silloin kolmen päivän hinnat kahden sijaan (ks. yllä).
+Proxy-Shelly palvelee pääskriptejä kevyesti: pakattu vastaus kestää noin 0,3 sekuntia, ja hintojen haku ja jäsennys Nord Poolista vie laitteen aikaa noin 4 sekuntia päivää kohden. Jäsennys tehdään osissa, ja osien välissä laite vastaa muihin pyyntöihin ja ohjaa releitään. Hintapyyntöihin proxy vastaa jäsennyksen ajan 503 ja otsakkeella `Retry-After` 10 s, ja pääskripti hakee hinnat hetken päästä. Ajat on mitattu laitteilla Pro 2 gen2 ja Outdoor Plug S gen3. Shelly 1 gen4 on nopeampi: pakattu vastaus noin 0,2 sekuntia ja jäsennys noin 3 sekuntia päivää kohden. Energy-Chartsin vastaus on pieni, joten sen haku ja jäsennys on kevyempi, ja muistihuippu on noin 13-14 kt. ENTSO-E vastasi kokeiluissa 0,4-10 sekunnissa, ja proxy odottaa vastausta enintään 60 sekuntia. Huomisen hintojen tarkistus klo 23:50 nostaa muistihuippua noin 0,5-0,8 kt, koska välimuistissa on silloin kolmen päivän hinnat kahden sijaan (ks. yllä).
 
 Pakatussa muodossa proxy-Shelly palvelee helposti kymmeniä pääskriptejä. Vastaus on kevyt (noin 0,3 sekuntia), ja pääskriptit hakevat hinnat eri aikoihin, koska hakuaika hajautetaan laitekohtaisesti. Hintoja muihin sovelluksiin (JSON, CSV) antaa vain Node.js-proxy, ks. [Hinnat muihin sovelluksiin](#hinnat-muihin-sovelluksiin).
 

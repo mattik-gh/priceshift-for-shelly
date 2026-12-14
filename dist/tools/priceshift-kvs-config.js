@@ -36,6 +36,10 @@ let COMMON_SETTINGS = {
 
   /** Total number of history rows (0, 24, 48, 72 or 96), divided between the controls in use */
   //hist: 24,
+
+  /** Currency of the transfer fees and price limits: 'EUR', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'RON' or 'CHF' (the values are in that currency).
+   *  Any other value is saved as 'EUR' */
+  //cur: 'EUR',
 };
 
 //-------------------------------------
@@ -136,14 +140,14 @@ function getKvsKey(inst) {
 //v10: the settings are in KVS as a list of values in a fixed order, without the names of the settings.
 //The first value is the version of the format. Texts are written with ' instead of ".
 //  control: [1,en,mode,[m0.c],[m1.l],[m2.p,c,l,s,m,ps,pe,ps2,pe2,c2,s2],b,e,o,f,fc,i,m,oc,q]
-//  common:  [1,g,vat,day,night,names,cnt,hist,tt,ss,se,ds,de,th,wd,dw,nw]
+//  common:  [1,g,vat,day,night,names,cnt,hist,tt,ss,se,ds,de,th,wd,dw,nw,cur]
 //The same functions as in the main script (test/config-script.test.js compares them). Settings that are not offered
 //here (for example the colors th and the transfer fees) go through the save as they are, so they are kept.
 function pack(inst, c) {
   let m = c.m2;
 
   return swapQ(JSON.stringify(inst < 0
-    ? [1, c.g, c.vat, c.day, c.night, c.names, c.cnt, c.hist, c.tt, c.ss, c.se, c.ds, c.de, c.th, c.wd, c.dw, c.nw]
+    ? [1, c.g, c.vat, c.day, c.night, c.names, c.cnt, c.hist, c.tt, c.ss, c.se, c.ds, c.de, c.th, c.wd, c.dw, c.nw, c.cur]
     : [1, c.en, c.mode, [c.m0.c], [c.m1.l], [m.p, m.c, m.l, m.s, m.m, m.ps, m.pe, m.ps2, m.pe2, m.c2, m.s2], c.b, c.e, c.o, c.f, c.fc, c.i, c.m, c.oc, c.q]));
 }
 
@@ -151,7 +155,7 @@ function unpack(inst, value) {
   let a = JSON.parse(swapQ(value));
 
   if (inst < 0) {
-    return { g: a[1], vat: a[2], day: a[3], night: a[4], names: a[5], cnt: a[6], hist: a[7], tt: a[8], ss: a[9], se: a[10], ds: a[11], de: a[12], th: a[13], wd: a[14], dw: a[15], nw: a[16] };
+    return { g: a[1], vat: a[2], day: a[3], night: a[4], names: a[5], cnt: a[6], hist: a[7], tt: a[8], ss: a[9], se: a[10], ds: a[11], de: a[12], th: a[13], wd: a[14], dw: a[15], nw: a[16], cur: a[17] };
   }
 
   let m = a[5] || [];
@@ -272,3 +276,4 @@ chkConfig(-1);
 //-------------------------------------
 // NOTE: the settings are at the top
 //-------------------------------------
+//end

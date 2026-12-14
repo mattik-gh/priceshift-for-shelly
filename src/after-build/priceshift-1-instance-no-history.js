@@ -11,6 +11,8 @@
  *
  * This file is included only for compatibility.
  */
+
+//These settings must be before the main script, which reads them at its start (see CNST in priceshift.js)
 let INSTANCE_COUNT = 1;
 let HIST_LEN = 0;
 

@@ -2,6 +2,8 @@
 
 Tämä dokumentti kuvaa, miten PriceShift eroaa alkuperäisestä versiosta 3.4.0 teknisesti: muistin käyttö, suoritusajat, tietorakenteet ja virheiden käsittely. Mittaukset on tehty PriceShiftin edeltäjällä, muokatulla versiolla 10.0.0, jonka logiikka on sama. Käyttäjälle näkyvät muutokset ovat [CHANGELOG.fi.md](../CHANGELOG.fi.md)-tiedostossa.
 
+Vertailu koskee versioita 11.0.0 asti. Myöhempien versioiden muutokset ovat [CHANGELOG.fi.md](../CHANGELOG.fi.md)-tiedostossa.
+
 Lähdekoodissa muutoskohdat on merkitty kommentilla, joka alkaa `v10:` tai `v11:`.
 
 ## Tiivistelmä

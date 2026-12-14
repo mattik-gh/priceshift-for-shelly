@@ -667,7 +667,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
   test('uusi asennus: asetukset tallennetaan listana uusiin avaimiin, vanhoja avaimia ei luoda', () => {
     const sim = start({});
     assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1']);
-    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,4,127,null,null]");
+    assert.equal(sim.kvs.get('priceshift'), "[1,'fi',25.5,0,0,['-'],1,24,0,1101,331,7,22,4,127,null,null,'EUR']");
     assert.equal(sim.kvs.get('priceshift-1'), '[1,0,0,[0],[0],[24,0,-999,0,999,0,23,0,23,0,0],0,0,[0],0,0,0,60,0,0]');
     //Skriptin oma pakkaus vastaa testien toteutusta
     assert.equal(sim.kvs.get('priceshift-1'), kvsPack(0, sim.status(0).ci));
@@ -683,7 +683,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
       assert.equal(sim.kvs.get(key), old[key], `${key} on ennallaan`);
     }
     assert.ok(NEW_KEYS.every(k => sim.kvs.get(k).startsWith('[1,')));
-    assert.deepEqual(sim.cfg(-1), Object.assign({}, V3_COMMON, { cnt: 3, hist: 24, tt: 0, ss: 1101, se: 331, ds: 7, de: 22, th: 0, wd: 127, dw: null, nw: null }));
+    assert.deepEqual(sim.cfg(-1), Object.assign({}, V3_COMMON, { cnt: 3, hist: 24, tt: 0, ss: 1101, se: 331, ds: 7, de: 22, th: 0, wd: 127, dw: null, nw: null, cur: 'EUR' }));
     assert.equal(sim.cfg(0).m0.c, 1);
     assert.equal(sim.cfg(0).m2.s2, 0, 'uusi asetus sai arvon');
     assert.equal(sim.cfg(0).q, 0);
@@ -717,7 +717,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
   test('uudessa muodossa tallennetut asetukset luetaan käynnistyksessä, eikä vanhoja avaimia tarvita', () => {
     const sim = start({ 'priceshift': "[1,'fi',10,1,2,['Varaaja'],1,48]", 'priceshift-1': "[1,1,2,[0],['avg'],[-2,2.5,-999,1,'avg',0,6,18,21,1,1],30,1,[0,1],8192,8192,0,45,1,2]" });
     const st = sim.status(0);
-    assert.deepEqual(st.c, { g: 'fi', vat: 10, day: 1, night: 2, names: ['Varaaja'], cnt: 1, hist: 48, tt: 0, ss: 1101, se: 331, ds: 7, de: 22, th: 0, wd: 127, dw: null, nw: null });
+    assert.deepEqual(st.c, { g: 'fi', vat: 10, day: 1, night: 2, names: ['Varaaja'], cnt: 1, hist: 48, tt: 0, ss: 1101, se: 331, ds: 7, de: 22, th: 0, wd: 127, dw: null, nw: null, cur: 'EUR' });
     assert.deepEqual(st.ci, { en: 1, mode: 2, m0: { c: 0 }, m1: { l: 'avg' }, m2: { p: -2, c: 2.5, l: -999, s: 1, m: 'avg', ps: 0, pe: 6, ps2: 18, pe2: 21, c2: 1, s2: 1 }, b: 30, e: 1, o: [0, 1], f: 8192, fc: 8192, i: 0, m: 45, oc: 1, q: 2 });
     assert.deepEqual([...sim.kvs.keys()].sort(), ['priceshift', 'priceshift-1']);
     assert.equal(sim.kvs.get('priceshift-1'), "[1,1,2,[0],['avg'],[-2,2.5,-999,1,'avg',0,6,18,21,1,1],30,1,[0,1],8192,8192,0,45,1,2]", 'ehjiä asetuksia ei kirjoiteta uudelleen');
@@ -747,7 +747,7 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
     const names = ['Vaja eli "Liiteri"', "Vaja eli 'Liiteri'", 'Keno\\viiva'];
     const first = start({ 'porssi': JSON.stringify({ g: 'fi', vat: 0, day: 0, night: 0, names }), 'porssi-1': JSON.stringify({ en: 1, mode: 0, m0: { c: 0 }, o: [0] }) });
     assert.deepEqual(first.status(0).c.names, names);
-    assert.equal(first.kvs.get('priceshift'), "[1,'fi',0,0,0,['Vaja eli \\'Liiteri\\'','Vaja eli \"Liiteri\"','Keno\\\\viiva'],3,24,0,1101,331,7,22,0,127,null,null]");
+    assert.equal(first.kvs.get('priceshift'), "[1,'fi',0,0,0,['Vaja eli \\'Liiteri\\'','Vaja eli \"Liiteri\"','Keno\\\\viiva'],3,24,0,1101,331,7,22,0,127,null,null,'EUR']");
 
     const sim = start({ 'priceshift': first.kvs.get('priceshift'), 'priceshift-1': first.kvs.get('priceshift-1') });
     assert.deepEqual(sim.status(0).c.names, names);
@@ -845,12 +845,12 @@ describe('asetusten tallennusmuoto: arvot listana omissa avaimissaan (korjattu)'
   });
 
   test('pahin tapaus: kaikki kentät suurimmilla arvoilla on noin puolet rajasta', () => {
-    const worst = { en: 1, mode: 2, m0: { c: 1 }, m1: { l: -999.99 }, m2: { p: -2, c: 23.75, l: -999.99, s: 1, m: -999.99, ps: 23, pe: 24, ps2: 23, pe2: 24, c2: 23.75, s2: 1 }, b: FULL, e: 1, o: [100, 101, 102, 103], f: FULL, fc: FULL, i: 1, m: 60, oc: 2, q: 2 };
+    const worst = { en: 1, mode: 2, m0: { c: 1 }, m1: { l: -99999.99 }, m2: { p: -2, c: 23.75, l: -99999.99, s: 1, m: -99999.99, ps: 23, pe: 24, ps2: 23, pe2: 24, c2: 23.75, s2: 1 }, b: FULL, e: 1, o: [100, 101, 102, 103], f: FULL, fc: FULL, i: 1, m: 60, oc: 2, q: 2 };
     const sim = boot();
     const value = sim.evaluate(`pack(0, ${JSON.stringify(worst)})`);
     assert.equal(value, kvsPack(0, worst));
-    assert.equal(kvsLength(value), 126);
-    assert.equal(kvsLength(JSON.stringify(worst)), 303);
+    assert.equal(kvsLength(value), 132);
+    assert.equal(kvsLength(JSON.stringify(worst)), 309);
     assert.deepEqual(sim.evaluate(`unpack(0, ${JSON.stringify(value)})`), worst);
   });
 

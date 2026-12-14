@@ -3,7 +3,7 @@
 
 In English: [README.md](README.md)
 
-> **PriceShift 11.0.0**, [@mattik-gh](https://github.com/mattik-gh)<br>
+> **PriceShift 11.1.0**, [@mattik-gh](https://github.com/mattik-gh)<br>
 > Perustuu projektiin [jisotalo/shelly-porssisahko](https://github.com/jisotalo/shelly-porssisahko) versio 3.4.0, Jussi Isotalo.
 >
 > PriceShift on käytettävissä sellaisenaan (as-is), ilman tukea. Alkuperäinen tekijä ei vastaa tämän tuesta.
@@ -49,6 +49,7 @@ Pörssisähkön hinta määritetään 15 minuutin jaksoissa. Ohjaus voi käyttä
 * Käyttöliittymä avautuu selaimella suoraan Shellystä, ei pilvipalvelua eikä erillistä sovellusta
 * Yhdestä neljään yhtäaikaista ohjausta eri säännöillä
 * Hinnat Eleringiltä (Suomi ja Baltia), Energy-Chartsista (Euroopan hinta-alueet) tai omasta hintaproxysta, joka hakee ne Nord Poolista, ENTSO-E:stä tai Energy-Chartsista
+* Hinnat, siirtomaksut ja hintarajat euroina tai muussa Euroopan keskuspankin noteeraamassa valuutassa: SEK, NOK, DKK, PLN, CZK, HUF, RON tai CHF
 * Kolme ohjaustapaa: jakson halvimmat tunnit, hintaraja tai käsiohjaus
 * Ohjaus pörssin 15 minuutin hinnoilla, niiden 30 minuutin keskiarvolla tai tunnin keskiarvolla, ohjauskohtaisesti valittuna
 * Nykyisen ja seuraavan päivän hinnat sekä suunniteltu ohjaus näkyvillä kaaviona ja taulukkona

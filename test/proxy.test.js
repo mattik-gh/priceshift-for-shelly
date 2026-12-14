@@ -443,7 +443,7 @@ describe('hintaproxy: vastaukset', () => {
     const res = sim.request('r=s', 'prices');
     assert.equal(JSON.stringify(res.headers), JSON.stringify([['Content-Type', 'application/json']]));
     const st = JSON.parse(res.body);
-    assert.equal(st.v, '11.0.0');
+    assert.equal(st.v, '11.1.0');
     assert.equal(st.np, 1);
     assert.equal(st.busy, false);
   });
@@ -586,6 +586,17 @@ describe('hintaproxy: huomisen hintojen tarkistus ennen keskiyötä', () => {
     sim.advanceTo('2026-11-06T03:00:00');
     assert.equal(sim.npDates().filter(d => d === '2026-11-06').length, 2, 'huominen haettu iltapäivällä ja tarkistettu');
     assert.ok(sim.pxStatusRaw().rfTs > 0);
+  });
+
+  test('v11.1: laiteohjelmistolla 2.2.0 ja uudemmilla tarkistus tehdään muistihuipusta riippumatta (lukema ei kerro todellista käyttöä)', () => {
+    for (const [ver, done] of [['2.0.3', false], ['1.8.99-pillprod0', false], ['2.2.0', true], ['2.2.2-beta1', true], ['3.0.0', true]]) {
+      const sim = proxySim({ start: '2026-11-04T10:00:00', ver });
+      sim.advanceTo('2026-11-04T15:00:00');
+      sim.components['script:1'] = { id: 1, running: true, mem_used: 9000, mem_peak: 25000, mem_free: 16000 };
+      sim.advanceTo('2026-11-05T03:00:00');
+      assert.equal(sim.npDates().filter(d => d === '2026-11-05').length, done ? 2 : 1, ver);
+      assert.equal(sim.pxStatusRaw().rfTs > 0, done, ver);
+    }
   });
 
   test('tarkistus pois käytöstä asetuksella recheck: false (Shelly ja Node.js)', () => {
@@ -911,5 +922,92 @@ describe('hintaproxy: 503 ja Retry-After (v11)', () => {
     assert.ok(st.s.p[1].ts > 0, 'huominen saatu');
     assert.equal(st.s.errTot, 0);
     assert.ok(sim.logs.some(l => /prices not available yet, next request/.test(l.msg)));
+  });
+});
+
+describe('hintaproxy: jäsennys osissa (v11.1)', () => {
+  const q = (date) => `fields=px&f=p&start=${date}T00:00:00%2b01:00&end=${date}T23:59:59%2b01:00`;
+
+  /** Siirtää kelloa 100 ms kerrallaan, kunnes huomisen haku on lähtenyt (MAC A8: viive 160 s) */
+  const untilRequest = (sim) => {
+    sim.advanceTo('2026-11-03T14:36:00');
+    for (let i = 0; i < 600 && sim.npDates().length < 2; i++) {
+      sim.advance(100);
+    }
+    assert.equal(sim.npDates().length, 2, 'huomisen haku lähti');
+  };
+
+  test('päivä jäsennetään noin 40 osassa, joiden välissä laite saa vuoron (100 ms)', () => {
+    const sim = proxySim({ start: '2026-11-03T10:00:00', mac: 'AABBCCDDEEA8' });
+    untilRequest(sim);
+    let t = 0;
+    for (; t < 10000 && sim.pxStatusRaw().days.length < 2; t += 100) {
+      sim.advance(100);
+      if (t === 500) {
+        //Kesken: hinnat eivät vielä välimuistissa, uutta hakua ei tehdä
+        assert.equal(sim.pxStatusRaw().busy, true);
+      }
+    }
+    const st = sim.pxStatusRaw();
+    assert.deepEqual(st.days.map(x => `${x.d} ${x.n}`), ['2026-11-03 96', '2026-11-04 96']);
+    assert.equal(st.busy, false);
+    assert.equal(st.err, 0);
+    //Noin 10,5 kt / 256 merkkiä = noin 41 osaa, 100 ms välein
+    assert.ok(t >= 3000 && t <= 6000, `jäsennys kesti ${t} ms`);
+    assert.ok(sim.logs.some(l => /2026-11-04: 96 prices/.test(l.msg)));
+  });
+
+  test('jäsennyksen aikana hintapyyntöön 503 ja Retry-After 10 s, sen jälkeen hinnat', () => {
+    const sim = proxySim({ start: '2026-11-03T10:00:00', mac: 'AABBCCDDEEA8' });
+    untilRequest(sim);
+    sim.advance(300);
+    let r = sim.request(q('2026-11-03'), 'prices');
+    assert.equal(r.code, 503);
+    assert.equal((r.headers.find(h => h[0] === 'Retry-After') || [])[1], '10');
+    assert.equal(JSON.parse(r.body).message, 'parsing prices');
+    //Tila vastaa jäsennyksen aikanakin
+    assert.equal(sim.request('r=s', 'prices').code, 200);
+    sim.advance(10000);
+    assert.equal(sim.request(q('2026-11-03'), 'prices').code, 200);
+    assert.equal(sim.packed('2026-11-04T00:00:00+01:00', '2026-11-04T23:59:59+01:00').prices.length, 96);
+  });
+
+  test('Node.js: ei taukoa osien välissä (osa kestää alle 1 ms), joten jäsennys valmistuu heti vastauksen jälkeen', () => {
+    //503 jäsennyksen aikana on sama koodi kuin Shellyssä (ks. edellinen testi), mutta jäsennys ei ehdi olla kesken pyynnön tullessa
+    const sim = proxySim({ node: true, start: '2026-11-03T10:00:00', mac: 'AABBCCDDEEA8' });
+    untilRequest(sim);
+    let t = 0;
+    for (; t < 10000 && sim.pxStatusRaw().days.length < 2; t += 100) {
+      sim.advance(100);
+    }
+    assert.equal(sim.pxStatusRaw().days.length, 2);
+    assert.ok(t <= 1000, `jäsennys kesti ${t} ms`);
+  });
+
+  test('virheellinen rivi myöhemmässä osassa hylkää koko päivän, ja tila nollautuu seuraavaa hakua varten', () => {
+    let n = 0;
+    const res = (url) => {
+      const d = new URL(url).searchParams.get('date');
+      let body = nordpoolJson(d, 'SE3');
+      //Ensimmäinen huomisen vastaus: hinta loppupäässä ei ole luku
+      if (d === '2026-11-04' && n++ === 0) {
+        const i = body.lastIndexOf('"SE3":');
+        body = body.substring(0, i) + '"SE3":"x"' + body.substring(body.indexOf('}', i));
+      }
+      return { code: 200, body };
+    };
+    const sim = proxySim({ start: '2026-11-03T10:00:00', mac: 'AABBCCDDEEA8', np: { res } });
+    untilRequest(sim);
+    sim.advance(10000);
+    let st = sim.pxStatusRaw();
+    assert.equal(st.days.length, 1);
+    assert.equal(st.err, 1);
+    assert.match(st.errMsg, /invalid data/);
+    assert.equal(st.busy, false);
+    //Uusi yritys 1 min päästä (taustasilmukka 30 s välein) onnistuu
+    sim.advance(100000);
+    st = sim.pxStatusRaw();
+    assert.equal(st.days.length, 2);
+    assert.equal(st.err, 0);
   });
 });

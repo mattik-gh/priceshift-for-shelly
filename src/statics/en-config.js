@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -40,6 +40,7 @@ Object.assign(TR, {
   "96 riviä": "96 rows",
   "Jaetaan tasan käytössä olevien ohjausten kesken.": "Shared equally between the enabled controls.",
   "Sähkön ALV": "VAT",
+  "Valuutta": "Currency",
   "Siirtomaksut": "Transfer fees",
   "Päivämaksu on voimassa valittuina viikonpäivinä päivätunteina, kausisiirrossa vain talvikaudella. Muulloin on voimassa \"muu aika\". Päivät ja kellonajat näkyvät hintojen perässä. Poikkeavat päivät ja kellonajat voi asettaa siirtomaksu-skriptillä. Huom. Sähkövero: ks. Readme.": "The day fee applies on the selected days of the week during the day hours, with seasonal transfer only in the winter season. Otherwise \"other times\" applies. The days and hours are shown after the prices. Different days and hours can be set with the transfer fee script.",
   "OHJAUS #": "CONTROL #",

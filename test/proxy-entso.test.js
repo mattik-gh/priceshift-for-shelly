@@ -16,7 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { boot, assertAlive, runDaySlots } = require('./helpers');
-const { variant, stampBuild, PROXY_VARIANTS } = require('../after-build');
+const { variant, proxyBuild, PROXY_VARIANTS } = require('../after-build');
 const { entsoHandler, entsoXml, ackXml } = require('./sim/entso');
 const { nordpoolHandler, dayStart, nextDate, defaultPrice } = require('./sim/nordpool');
 const { start } = require('../proxy/node-run');
@@ -557,15 +557,15 @@ describe('proxyversiot yhteisestä lähdekoodista (after-build.js)', () => {
     assert.throws(() => variant('//#nordpool\n//#entso\n//#end\n//#end', 'nordpool'), /unexpected/);
     assert.throws(() => variant('//#muu\n//#end', 'nordpool'), /unexpected/);
     assert.throws(() => variant('//#nordpool,muu\n//#end', 'nordpool'), /unexpected/);
-    //v11: lohko usealle versiolle
-    assert.equal(variant('a\n//#nordpool,energycharts\nb\n//#end\nc', 'energycharts'), 'a\nb\nc');
-    assert.equal(variant('a\n//#nordpool,energycharts\nb\n//#end\nc', 'entso'), 'a\nc');
+    //v11: lohko usealle versiolle (v11.1: viimeinen rivi on //end)
+    assert.equal(variant('a\n//#nordpool,energycharts\nb\n//#end\nc', 'energycharts'), 'a\nb\nc\n//end');
+    assert.equal(variant('a\n//#nordpool,energycharts\nb\n//#end\nc', 'entso'), 'a\nc\n//end');
   });
 
   test('koontiversiot (dist) vastaavat lähdekoodia', () => {
     for (const name of PROXY_VARIANTS) {
       const file = path.join(__dirname, '..', 'dist', 'proxy', `proxy-${name}.js`);
-      assert.equal(fs.readFileSync(file, 'utf8'), stampBuild(variant(SRC, name)), `dist/proxy-${name}.js: tee npm run build`);
+      assert.equal(fs.readFileSync(file, 'utf8'), proxyBuild(SRC, name), `dist/proxy-${name}.js: tee npm run build`);
     }
   });
 });

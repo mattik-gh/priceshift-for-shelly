@@ -1,6 +1,6 @@
 <!--
 /**
-* PriceShift 11.0.0 - electricity price control for Shelly
+* PriceShift 11.1.0 - electricity price control for Shelly
 * https://github.com/mattik-gh/priceshift-for-shelly
 *
 * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -188,14 +188,20 @@
       </td>
     </tr>
     <tr>
+      <td>Valuutta</td>
+      <td>
+        <select id="cur"></select>
+      </td>
+    </tr>
+    <tr>
       <td><b class="ph" tabindex="0">Siirtomaksut<span>Päivämaksu on voimassa valittuina viikonpäivinä päivätunteina, kausisiirrossa vain talvikaudella. Muulloin on voimassa "muu aika". Päivät ja kellonajat näkyvät hintojen perässä. Poikkeavat päivät ja kellonajat voi asettaa siirtomaksu-skriptillä. Huom. Sähkövero: ks. Readme.</span></b></td>
       <td>
         <select id="tt"></select>
         <div class="mt10">
-          <input type="text" id="day" size="5"> c/kWh <span id="tt-d" class="fx"></span>
+          <input type="text" id="day" size="7"> <span class="cu">c/kWh</span> <span id="tt-d" class="fx"></span>
         </div>
         <div class="mt10">
-          <input type="text" id="night" size="5"> c/kWh <span id="tt-n" class="fx"></span>
+          <input type="text" id="night" size="7"> <span class="cu">c/kWh</span> <span id="tt-n" class="fx"></span>
         </div>
       </td>
     </tr>
@@ -299,7 +305,7 @@
     <tr>
       <td class="w180"><b class="ph" tabindex="0">Hintaraja<span>Lähtö on päällä, kun hinta on enintään raja. Avg = enintään päivän keskihinta.</span></b></td>
       <td>
-        <input type="text" id="m1-lim" size="5"> c/kWh
+        <input type="text" id="m1-lim" size="7"> <span class="cu">c/kWh</span>
       </td>
     </tr>
   </table>
@@ -331,13 +337,13 @@
     <tr>
       <td><b class="ph" tabindex="0">Aina päällä -raja<span>Lähtö on aina päällä, kun hinta on enintään raja. Avg = enintään päivän keskihinta.</span></b></td>
       <td>
-        <input type="text" size="5" id="m2-lim"> c/kWh
+        <input type="text" size="7" id="m2-lim"> <span class="cu">c/kWh</span>
       </td>
     </tr>
     <tr>
       <td><b class="ph" tabindex="0">Maksimihinta<span>Lähtö ei ole päällä, kun hinta on yli rajan. Ohittaa myös aina päällä -rajan. Avg = yli päivän keskihinnan.</span></b></td>
       <td>
-        <input type="text" size="5" id="m2-m"> c/kWh
+        <input type="text" size="7" id="m2-m"> <span class="cu">c/kWh</span>
       </td>
     </tr>
     <tr class="m2-c">

@@ -600,7 +600,7 @@ function createSim(opts = {}) {
     },
 
     getDeviceInfo() {
-      return { id: 'shellysimu-' + (opts.mac ?? 'AABBCCDDEE00').toLowerCase(), mac: opts.mac ?? 'AABBCCDDEE00', model: 'SIM', gen: 2, fw_id: 'sim', ver: 'sim', app: 'Simu' };
+      return { id: 'shellysimu-' + (opts.mac ?? 'AABBCCDDEE00').toLowerCase(), mac: opts.mac ?? 'AABBCCDDEE00', model: 'SIM', gen: 2, fw_id: 'sim', ver: opts.ver ?? 'sim', app: 'Simu' };
     }
   };
 
@@ -921,7 +921,7 @@ function kvsKey(inst, old) {
 //Asetusten järjestys listamuodossa (ks. pack() skriptissä). Testien oma toteutus, jotta skriptin toteutus tulee verrattua siihen.
 const KVS_M2 = ['p', 'c', 'l', 's', 'm', 'ps', 'pe', 'ps2', 'pe2', 'c2', 's2'];
 const KVS_INST = ['en', 'mode', 'm0', 'm1', 'm2', 'b', 'e', 'o', 'f', 'fc', 'i', 'm', 'oc', 'q'];
-const KVS_COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de', 'th', 'wd', 'dw', 'nw'];
+const KVS_COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de', 'th', 'wd', 'dw', 'nw', 'cur'];
 
 /** Asetukset oliosta KVS:n listamuotoon (tekstinä) */
 function kvsPack(inst, cfg) {

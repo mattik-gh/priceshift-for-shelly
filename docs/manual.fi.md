@@ -24,7 +24,11 @@ Tämä on PriceShiftin käsikirja. Asennus, käyttöönotto ja yleisimmät kysym
 
 Tiivisteen pitää täsmätä tavulleen, joten tarkista ladattu tiedosto (GitHubissa **Download raw file**): leikepöydän kautta kopioidussa koodissa rivinvaihdot voivat muuttua.
 
+**Kokonainen skripti:** jokaisen skriptin viimeinen rivi on `//end` (uusi versiossa 11.1.0). Jos rivi puuttuu, skripti on katkennut, ja sen loppuosa puuttuu. Lisäosaversioissa pääskriptin osan lopussa on lisäksi rivi `//end of main`.
+
 **Päivitys shelly-porssisahko 10.0.0:sta:** asetukset siirretään PriceShiftin avaimiin ja vanhat avaimet poistetaan (ks. [Mihin asetukset tallentuvat?](#mihin-asetukset-tallentuvat)). Jos palaat versioon 10.0.0, se käynnistyy oletusasetuksilla.
+
+**Paluu versioon 11.0.0 tai aiempaan:** jos olet valinnut muun [valuutan](#valuutta) kuin euron, anna siirtomaksut ja hintarajat silloin uudelleen euroina.
 
 **Paluu versioon 3.x:** PriceShift tallentaa asetuksensa omiin muistipaikkoihinsa eikä koske version 3.x asetuksiin. Jos vaihdat takaisin versioon 3.x, se toimii asetuksilla, jotka olivat voimassa päivityshetkellä. PriceShiftissä tehdyt muutokset eivät näy siinä. Samoin version 3.x aikana tehdyt muutokset eivät siirry, jos päivität uudelleen PriceShiftiin.
 
@@ -87,9 +91,9 @@ Ohjauksia voi olla rinnakkain yhdestä neljään. Tämä mahdollistaa esimerkiks
 
 Asetussivulla on ensin kaikille ohjauksille yhteiset asetukset ja niiden alla sivun ylälaidasta valitun ohjauksen omat asetukset. Numerokenttiin voi kirjoittaa vain kenttään sopivia merkkejä. Desimaalierottimena käy piste tai pilkku.
 
-**Ohjeet:** jos asetuksen nimi on alleviivattu pisteviivalla, sillä on lyhyt ohje. Ohje aukeaa, kun viet hiiren nimen päälle tai napautat nimeä (kosketusnäytöllä). Näkyvissä oleva punainen teksti kentän vieressä on varoitus, ei ohje.
+**Vihjeet:** jos asetuksen nimi on alleviivattu pisteviivalla, sillä on lyhyt vihje. Vihje aukeaa, kun viet hiiren nimen päälle tai napautat nimeä (kosketusnäytöllä). Näkyvissä oleva punainen teksti kentän vieressä on varoitus, ei vihje. Lisäosaversioissa asetussivulla ei ole vihjeitä, jotta skripti ei ylitä Shellyn asettamaa kokorajoitusta.
 
-![Avattu ohje asetuksen nimen alla](../img/hint.png)
+![Avattu vihje asetuksen nimen alla](../img/hint.png)
 
 **Ohjaustavan asetukset:** sivulla näkyvät vain valitun ohjaustavan asetukset. Kun vaihdat ohjaustapaa valikosta, sen asetukset tulevat näkyviin heti. Muiden ohjaustapojen arvot säilyvät tallessa, mutta eivät vaikuta ohjaukseen.
 
@@ -105,10 +109,42 @@ Nämä asetukset ovat samat kaikille ohjauksille.
 | Ohjausten määrä  | Montako ohjausta on käytössä (1-4). Jokainen ohjaus vie laitteen muistia noin 700 tavua, vaikka se ei olisi käytössä, joten valitse vain tarvitsemasi määrä. Muutos tulee voimaan heti tallennettaessa.                                                               | `3`<br><br>Uudessa asennuksessa oletus on 1. Kun skripti päivitetään versiosta 3.x, sen kolme ohjausta pysyvät käytössä.<br><br>Uusi ohjaus luodaan oletusasetuksilla, eikä se ole aluksi käytössä. Jos ohjauksella on aiemmin tallennetut asetukset, ne otetaan käyttöön.<br><br>Lisäosa, joka on asetettu ohjaukselle #2, #3 tai #4, toimii vasta, kun määrä on nostettu. |
 | Historian pituus | Montako historiariviä muistissa pidetään yhteensä (0, 24, 48, 72 tai 96). Rivit jaetaan tasan käytössä olevien ohjausten kesken: esimerkiksi 24 riviä ja kolme ohjausta tarkoittaa kahdeksaa riviä per ohjaus. Arvolla 0 historiaa ei tallenneta.                            | `96 riviä`              |
 | Sähkön ALV       | Käytettävä ALV-% sähkön hinnalle. [%]                                                                                                                                                                                                                               | `25.5`                  |
+| Valuutta         | Valuutta, jossa hinnat näytetään ja siirtomaksut sekä hintarajat annetaan (uusi versiossa 11.1.0): **EUR** (oletus), SEK, NOK, DKK, PLN, CZK, HUF, RON tai CHF. Valitun valuutan kurssi näkyy valinnan perässä. Ks. [Valuutta](#valuutta). | `EUR` |
 | Siirtomaksut     | Jos haluat että siirtomaksut otetaan huomioon, voit syöttää ne päiväajalle ja muulle ajalle. Nämä lisätään hintoihin ja näkyvät hintakaaviossa omana osanaan. [c/kWh, sis. ALV]<br><br>**Kokonaishinta:** jos haluat tilasivulle todellisen kWh-hinnan, lisää siirtomaksuun myös sähkövero ja huoltovarmuusmaksu. Laske ensin verottomat osat yhteen (siirtomaksu + sähkövero + huoltovarmuusmaksu) ja lisää ALV tähän summaan. Lisää maksut ja verot sekä päivä- että "muu aika" -hintoihin. Halvimpien tuntien valintaan ne eivät vaikuta, mutta kokonaishinnan lukuarvoon sekä hintarajaan vaikuttavat, koska raja verrataan kokonaishintaan.<br><br>Siirtotuotteen valinta. Aikasiirto 07-22 on sama kuin versiossa 3.4.0, ja kausisiirto ma-la tuli versiossa 10.0.0. Muut vaihtoehdot ovat uusia versiossa 11. Päivämaksu on voimassa näinä aikoina, muulloin muun ajan ("muu aika") maksu:<br>- **Aikasiirto, joka päivä 06-22**.<br>- **Aikasiirto, joka päivä 07-22** (oletus), kuten aiemmissa versioissa.<br>- **Aikasiirto, ma-pe 06-22**: viikonloppuna muun ajan maksu.<br>- **Aikasiirto, ma-pe 07-22**: viikonloppuna muun ajan maksu.<br>- **Aikasiirto, ma-pe 07-23**: viikonloppuna muun ajan maksu.<br>- **Aikasiirto, ma-pe 07-23 talviaika**: kellonajat talviajan mukaan, kesäaikana 08-24.<br>- **Kausisiirto, ma-pe 06-22**: vain talvikaudella 1.11.-31.3.<br>- **Kausisiirto, ma-la 07-22**: vain talvikaudella 1.11.-31.3., sunnuntaisin ja kesäkaudella muun ajan maksu.<br><br>Arkipyhiä ei huomioida. Yleissiirrossa (sama maksu koko ajan) valitse **Aikasiirto, joka päivä 07-22** ja anna sama maksu molempiin. Muiden päivien, kuten viikonlopun, omat päivä- ja muun ajan maksut voi asettaa [siirtomaksu-skriptillä](#siirtomaksut-skriptillä). Silloin siirtomaksuja ei muokata tällä sivulla, ja maksujen alla näkyy esim. "Muut päivät (la-su): päivä 3.2 c/kWh, muu 2.1 c/kWh". Monitasoisista tariffeista ks. [Entä jos siirtotariffissa on enemmän kuin kaksi hintaa?](#entä-jos-siirtotariffissa-on-enemmän-kuin-kaksi-hintaa)<br><br>Käytössä olevat päivät ja kellonajat näkyvät maksujen kohdalla. Jos verkkoyhtiösi käyttää muita päiviä, kellonaikoja tai kautta, tai kellonajat ovat talviajan mukaiset myös kesällä, ne voi muuttaa [siirtomaksu-skriptillä](#siirtomaksut-skriptillä). Muut asetukset näkyvät valinnassa nimellä **Muu (etäasetus)**. Jos valitset ja tallennat valmiin vaihtoehdon, se korvaa etäasetuksella tehdyt päivät ja kellonajat sekä kausisiirrossa kauden. Etäasetuksen voi valita uudelleen, kunnes sivu ladataan uudelleen; sen jälkeen se asetetaan uudelleen skriptillä. | `Aikasiirto, joka päivä 07-22`<br>päivä: `7.45` <br> muu aika: `5.68` |
 | Värimaailma      | Käyttöliittymän värit (uusi versiossa 11): **Vihreä** (kuten ennen), **Hiekka**, **Vaalea**, **Tumma** tai **Automaattinen** (vaalea tai tumma selaimen tai järjestelmän tilan mukaan). Vaalea on Googlen Material 3 -tyylinen (sinertävät harmaat ja vaaleansininen palkki), Hiekka lämmin beige ja ruskea, Tumma neutraaleja harmaita kuten Officessa ja Windowsissa.<br><br>Uudessa asennuksessa laitteen oletus on Hiekka. Versiosta 3.x tai 10.0.0 päivitetyssä laitteessa se on Vihreä kuten ennen, kunnes valitset toisin.<br><br>Valinta otetaan käyttöön ja tallennetaan tähän selaimeen heti (ei laitteeseen). **Laitteen oletus** (suluissa laitteen nykyinen asetus) näkyy kaikissa selaimissa, joille ei ole valittu omaa värimaailmaa. Kun rastittaa **tee laitteen oletukseksi** ja tallentaa, valinnasta tulee laitteen oletus, ja selain seuraa jatkossa sitä. | `Hiekka` |
 
 Asetusten tallennus hakee hinnat uudelleen vain, kun hintalähde, alue tai proxyn osoite vaihtuu. ALV:n ja siirtomaksujen muutos lasketaan muistissa olevista hinnoista.
+
+### Valuutta
+
+Uusi versiossa 11.1.0. Hintalähteet antavat hinnat euroina. Jos valuutaksi valitaan muu kuin euro, hinnat näytetään valitussa valuutassa, ja siirtomaksut sekä hintarajat annetaan siinä. Yksikkö on valuutan sadasosa kilowattitunnilta:
+
+| Valuutta | Yksikkö |
+| --- | --- |
+| EUR | c/kWh |
+| SEK | öre/kWh |
+| NOK, DKK | øre/kWh |
+| PLN | gr/kWh |
+| CZK | hal/kWh |
+| HUF | fillér/kWh |
+| RON | bani/kWh |
+| CHF | Rp/kWh |
+
+Tässä ohjeessa yksikkö c/kWh tarkoittaa silloin valitun valuutan yksikköä.
+
+Valuutta ei vaikuta suoraan ohjaukseen. Skripti laskee ohjauksen euroina: siirtomaksut ja hintarajat muunnetaan euroiksi, ja hinnat muunnetaan näytettäessä valittuun valuuttaan samalla kurssilla. Siirtomaksut ja hintarajat pysyvät valitussa valuutassa samoina, vaikka kurssi muuttuu.
+
+**Kurssi:** käytössä on Euroopan keskuspankin viitekurssi, jonka skripti hakee [Frankfurter](https://frankfurter.dev)-palvelusta juuri ennen hintojen hakua. Jos haku epäonnistuu, se yritetään uudelleen 5 minuutin kuluttua, ja sillä välin käytetään edellistä kurssia. Kurssi näkyy asetussivulla valuutan perässä, esimerkiksi `1 EUR = 11.2745 SEK`.
+
+**Varakurssi:** kurssi tallennetaan laitteen muistiin, kun se on muuttunut yli 2 % edellisestä tallennetusta. Pienemmät muutokset eivät kirjoita laitteen pysyvään muistiin. Käynnistyksessä skripti käyttää tallennettua kurssia, kunnes uusi on haettu, joten hinnat ja ohjaus toimivat, vaikka kurssipalvelu ei vastaisi. Jos tallennettua kurssia ei ole, esimerkiksi kun valuutta on juuri vaihdettu asetusskriptillä, hintoja ei haeta ennen kuin kurssi on saatu.
+
+**Valuutan vaihto:** kun valuutan vaihtaa asetussivulla, lomakkeen siirtomaksut ja hintarajat muunnetaan uuteen valuuttaan päivän kurssilla, joten ohjaus pysyy samana. Arvot pyöristetään kahteen desimaaliin, joten tarkista ne ennen tallennusta. Selain hakee kurssin suoraan Frankfurter-palvelusta. Jos haku ei onnistu, valuutta ei vaihdu, ja sivulla näkyy ilmoitus "Valuuttakurssia ei saatu". Asetusskriptillä vaihdettaessa arvoja ei muunneta, joten anna ne samalla uudessa valuutassa.
+
+![Valuuttana SEK: kurssi valinnan perässä ja siirtomaksut öreinä](../img/currency.png)
+
+**Ei käytössä -arvot:** Aina päällä -rajan arvo -999 ja maksimihinnan arvo 999 tarkoittavat, että rajaa ei käytetä, eikä niitä muunneta valuutasta toiseen. Myös -9999 ja -99999 sekä 9999 ja 99999 tallennetaan näiksi arvoiksi, koska valuutoissa, joissa hinnat ovat suuria lukuja, ne ovat luontevia ei käytössä -arvoja. Jos haluat todellisen rajan 999, anna esimerkiksi 998.99 tai 999.01.
+
+**Muut rajapinnat:** asetusskriptillä ja pyynnöllä `r=w` annetut siirtomaksut ja hintarajat ovat valitussa valuutassa kuten asetussivullakin. Asetusskriptillä valuutta annetaan tunnuksena, esimerkiksi `SEK`. Muu kuin asetussivun valuutan tunnus tallentuu euroksi. Tila `r=s`, lisäosien `_`-olio ja hintaproxyn muoto käyttävät aina euroja.
 
 ### Hintalähteet
 
@@ -354,7 +390,7 @@ Sivun lopussa oleva **Shellyn hallinta** avaa uudessa välilehdessä Shellyn oma
 
 ### Asetusesimerkkejä
 
-Valmiit esimerkit yleisimpiin käyttötapoihin. Ne ovat lähtökohtia, joista voi jatkaa omien tarpeiden mukaan: sopivat arvot riippuvat laitteesta, talosta ja kulutuksesta. Esimerkit koskevat vain ohjauksen asetuksia. Hintalähde, alue, siirtomaksut ja ohjattavat lähdöt valitaan omien tietojen mukaan.
+Valmiit esimerkit yleisimpiin käyttötapoihin. Ne ovat lähtökohtia, joista voi jatkaa omien tarpeiden mukaan: sopivat arvot riippuvat laitteesta, talosta ja kulutuksesta. Esimerkit koskevat vain ohjauksen asetuksia. Hintalähde, alue, valuutta, siirtomaksut ja ohjattavat lähdöt valitaan omien tietojen mukaan.
 
 Ohjaustapa on kaikissa esimerkeissä **jakson halvimmat tunnit**.
 
@@ -526,9 +562,9 @@ Pyynnöllä voi muuttaa ne asetukset, joita on mielekästä säätää tilanteen
 | `f` | Pakko-ohjatut tunnit | 24 merkkiä, yksi jokaiselle tunnille 00-23: `1` = päälle, `0` = pois, `-` = ei pakko-ohjausta |
 | `m2.c` | Tuntimäärä (jakson halvimmat tunnit) | Luku 0-24, myös desimaalit (esim. `1.5`) |
 | `m2.c2` | Tuntimäärä 2 (toinen oma jakso) | Luku 0-24, myös desimaalit |
-| `m1.l` | Hintaraja | Luku väliltä -999,99...999,99 tai `avg` |
-| `m2.l` | Aina päällä -raja | Luku väliltä -999,99...999,99 tai `avg` |
-| `m2.m` | Maksimihinta | Luku väliltä -999,99...999,99 tai `avg` |
+| `m1.l` | Hintaraja | Luku väliltä -99999,99...99999,99 tai `avg` |
+| `m2.l` | Aina päällä -raja | Luku väliltä -99999,99...99999,99 tai `avg` |
+| `m2.m` | Maksimihinta | Luku väliltä -99999,99...99999,99 tai `avg` |
 | `m0.c` | Käsiohjauksen tila, ks. [Käsiohjaus](#käsiohjaus) | `1` = päälle, `0` = pois |
 
 ```
@@ -550,6 +586,7 @@ Käsiohjaus pois:                       /script/1?r=w&i=0&m0.c=0
 * **Ohjaustapaa ei vaihdeta.** Käsiohjauksen tila (`m0.c`) vaikuttaa lähtöön vain, kun ohjauksen ohjaustavaksi on asetuksissa valittu **Käsiohjaus**. Vastaavasti tuntimäärät ja hintarajat vaikuttavat vain omassa ohjaustavassaan. Arvo tallentuu silti aina.
 * Arvoissa käytetään vain merkkejä, jotka kulkevat osoitteessa sellaisenaan (numerot, piste, miinusmerkki ja pilkku). Pilkku kelpaa myös muodossa `%2C`.
 * Jokainen muutos kirjoittaa laitteen pysyvään KVS-muistiin, joka kestää rajallisen määrän kirjoituksia. Tiheään toistuvaan kytkemiseen (esimerkiksi minuuttien välein) käytä [pakko-ohjausta](#pakko-ohjaus-rf), joka ei kirjoita mitään pysyvään muistiin.
+* Hintarajat annetaan asetuksissa valitussa [valuutassa](#valuutta) kuten asetussivulla.
 * Jos asetussivu on auki, kun asetuksia muutetaan pyynnöllä, sivun kentissä näkyvät vielä vanhat arvot. Sivulta tallentaminen kirjoittaisi ne takaisin, joten lataa sivu ensin uudelleen.
 
 ### Tilan lukeminen (`r=s`)
@@ -557,6 +594,8 @@ Käsiohjaus pois:                       /script/1?r=w&i=0&m0.c=0
 Palauttaa ohjauksen tilan, asetukset ja hinnat JSON-muodossa. Jos ohjausta (`&i=0`...) ei anneta tai sitä ei ole, vastauksessa ovat vain `s` ja `c`. Ohjaukset numeroidaan nollasta, joten esimerkiksi kahdella ohjauksella `i=2` palauttaa vain `s` ja `c`.
 
 Jos et tarvitse koko päivän hintatietoja, lisää `&p=0` (uusi versiossa 11): kenttä `p` on silloin tyhjä (`["", ""]`), ja vastaus on kevyempi laitteelle. Vastauksen rakenne pysyy samana, ja nykyinen hinta sekä päivän yhteenveto ovat kentässä `s.p`.
+
+Hinnat sekä asetusten siirtomaksut ja hintarajat ovat vastauksessa aina euroina, valitusta [valuutasta](#valuutta) riippumatta. Valittuun valuuttaan ne saa kertomalla kurssilla `s.fx`.
 
 Hyödyllisimmät kentät:
 
@@ -567,7 +606,7 @@ Hyödyllisimmät kentät:
 | `si.fCmdTs`, `si.fCmd` | Voimassa olevan pakko-ohjauksen päättymisaika (0 = ei pakko-ohjausta) ja tila |
 | `si.chkTs` | Milloin ohjaus on viimeksi tarkistettu |
 | `si.oe` | Lähtö, jota ei löydy laitteesta, tai `-1` = lähdöt kunnossa (uusi verrattuna versioon 3.4.0) |
-| `s.v` | Skriptin versio, esimerkiksi `11.0.0`. Hinnat ja historia ovat pakattuja (ks. [docs/unpack.fi.md](unpack.fi.md)), versiossa 3.x taulukoita. |
+| `s.v` | Skriptin versio, esimerkiksi `11.1.0`. Hinnat ja historia ovat pakattuja (ks. [docs/unpack.fi.md](unpack.fi.md)), versiossa 3.x taulukoita. |
 | `s.p[0].st`, `s.p[0].sl` | Päivän hintojen alkuhetki (Unix-aikaleima) ja yhden hinnan pituus sekunteina (900 = 15 min), tarvitaan pakattujen hintojen `p` purkuun |
 | `s.p[0].now`, `avg`, `low`, `high` | Sähkön hinta nyt sekä päivän keskihinta, halvin ja kallein (c/kWh, ALV ja siirtomaksu mukana). Arvot ovat tunnin keskiarvoja myös 15 ja 30 minuutin tarkkuudella. `s.p[1]` on huominen. |
 | `s.upTs` | Skriptin käynnistysaika (Unix-aikaleima, asetetaan kun laite on saanut kellonajan) |
@@ -580,10 +619,11 @@ Hyödyllisimmät kentät:
 | `s.ps` | Oman hintaproxyn kertoma hintalähde ja alue, esim. `Nord Pool SE3` (uusi versiossa 11) |
 | `s.pd` | Oman hintaproxyn kello miinus laitteen kello sekunteina proxyn viimeisimmästä pakatusta vastauksesta (`0` = ei tiedossa, uusi versiossa 11) |
 | `s.tr` | Proxyn osoitteen tarkistuksen (`r=t`) tulos: `0` ei tarkistusta, `-1` käynnissä, luku = hintojen määrä, teksti = virhe (uusi versiossa 11) |
+| `s.fx` | Valuutan kurssi: montako valitun valuutan yksikköä on yksi euro. `1` = euro, `0` = kurssia ei vielä tiedetä, ks. [Valuutta](#valuutta) (uusi versiossa 11.1.0) |
 | `s.fPk`, `s.fPkTs`, `s.fPkH` | Suurin skriptin muistihuippu (tavuina), jonka hintahaku on nostanut, sen haun aika ja otsakkeiden pituus. Kertoo, johtuuko huippu hintadatasta vai pitkistä otsakkeista |
 | `t` | Laitteen kellonaika (Unix-aikaleima) |
 | `m` | Skriptin muisti tavuina: käytössä levossa, suurin käyttö ja skriptin käytettävissä oleva muisti. Laitteen muut käynnissä olevat skriptit pienentävät viimeistä |
-| `c`, `ci` | Yleiset ja ohjauksen asetukset, ks. [Mihin asetukset tallentuvat?](#mihin-asetukset-tallentuvat) |
+| `c`, `ci` | Yleiset ja ohjauksen asetukset, ks. [Mihin asetukset tallentuvat?](#mihin-asetukset-tallentuvat) Valittu valuutta on kentässä `c.cur` tunnuksena, esimerkiksi `EUR` tai `SEK` (uusi versiossa 11.1.0) |
 | `p` | Tämän päivän ja huomisen hinnat pakattuna (base64), tyhjät pyynnöllä `&p=0`. Valmiit purkufunktiot version 3.4.0 muotoon: [docs/unpack.fi.md](unpack.fi.md) |
 
 ### Muut pyynnöt
@@ -682,15 +722,15 @@ Asetukset tallentuvat Shellyn KVS-muistiin (Advanced -> KVS): yleiset asetukset 
 Asetukset ovat arvojen listana kiinteässä järjestyksessä, ilman asetusten nimiä. Listan ensimmäinen arvo on tallennusmuodon versio (`1`), ja tekstit kirjoitetaan heittomerkein:
 
 ```
-priceshift:     [1,'fi',25.5,7.45,5.68,['Varaaja','-','-'],1,24,0,1101,331,7,22,0,127,null,null]
+priceshift:     [1,'fi',25.5,7.45,5.68,['Varaaja','-','-'],1,24,0,1101,331,7,22,0,127,null,null,'']
 priceshift-1:   [1,1,2,[0],[0],[-2,4,-999,0,999,0,24,0,6,1,0],30,1,[0],0,0,0,60,0,2]
 ```
 
 | Avain | Arvojen järjestys (asetusten nimet kuten pääskriptissä, ks. [asetusskripti](../dist/tools/priceshift-kvs-config.js) ja [siirtomaksut skriptillä](#siirtomaksut-skriptillä)) |
 | --- | --- |
-| `priceshift` | versio, `g`, `vat`, `day`, `night`, `names`, `cnt`, `hist`, `tt`, `ss`, `se`, `ds`, `de`, `th`, `wd`, `dw`, `nw` (uusia versiossa 11: `th` värimaailma 0 = vihreä, 1 = tumma, 2 = automaattinen, 3 = vaalea, 4 = hiekka, `wd` päivämaksun viikonpäivät, `dw` ja `nw` muiden päivien maksut) |
+| `priceshift` | versio, `g`, `vat`, `day`, `night`, `names`, `cnt`, `hist`, `tt`, `ss`, `se`, `ds`, `de`, `th`, `wd`, `dw`, `nw`, `cur` (uusia versiossa 11: `th` värimaailma 0 = vihreä, 1 = tumma, 2 = automaattinen, 3 = vaalea, 4 = hiekka, `wd` päivämaksun viikonpäivät, `dw` ja `nw` muiden päivien maksut). `cur` on [valuutan](#valuutta) tunnus, esimerkiksi `EUR` tai `SEK` (uusi versiossa 11.1.0). Siirtomaksut on tallennettu valitussa valuutassa |
 | `priceshift-1`... | versio, `en`, `mode`, [`m0.c`], [`m1.l`], [`m2.p`, `c`, `l`, `s`, `m`, `ps`, `pe`, `ps2`, `pe2`, `c2`, `s2`], `b`, `e`, `o`, `f`, `fc`, `i`, `m`, `oc`, `q` |
-| `priceshift-ext` | versio, oman hintaproxyn osoite (uusi versiossa 11, KVS-avain on olemassa vain, jos osoite on tallennettu), esim. `[1,'http://192.168.1.50/script/1/prices','abcd-efgh-ijkm']`, proxyn avain kolmantena arvona |
+| `priceshift-ext` | versio, oman hintaproxyn osoite (uusi versiossa 11, KVS-avain on olemassa vain, jos osoite on tallennettu), esim. `[1,'http://192.168.1.50/script/1/prices','abcd-efgh-ijkm']`, proxyn avain kolmantena arvona. Muulla valuutalla kuin eurolla neljäs ja viides arvo ovat [varakurssi](#valuutta) ja sen valuutta (uusi versiossa 11.1.0), esim. `[1,'','',11.2745,'SEK']`, ja avain on silloin olemassa myös ilman proxyn osoitetta |
 
 Muoto on tiivis, koska Shelly sallii yhdelle arvolle 253 tavua ja laskee jokaisen lainausmerkin `"` kahtena. Asetusten nimillä JSON-tekstinä ohjauksen asetukset eivät aina mahtuneet (esimerkiksi illan pakko-ohjaustunneilla). Listana pisimmätkin asetukset ovat noin puolet rajasta. Jos nimessä on lainaus- tai heittomerkki, ne näkyvät muistissa toisin päin.
 

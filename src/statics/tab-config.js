@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -198,8 +198,10 @@
       qs("cnt").value = c.cnt;
       qs("hist").value = c.hist;
       qs("vat").value = c.vat;
-      qs("day").value = c.day;
-      qs("night").value = c.night;
+      //currency: options and the saved currency (see index.html)
+      curOpt(qs("cur"), c.cur);
+      qs("day").value = lc(c.day);
+      qs("night").value = lc(c.night);
       //v11: transfer product and days of the day fee in one selection (options, the hours and the season: tab-config-ext.js)
       qs("tt").value = c.tt * 256 + c.wd;
       //v11: fees of the other days set with priceshift-kvs-transfer-fees.js: the transfer fees are set only with it (see tab-config-ext.js)
@@ -242,13 +244,13 @@
       qs("oc").value = ci.oc;
       qs("err").checked = ci.e ? "checked" : "";
       qs("m0-cmd").checked = ci.m0.c ? "checked" : "";
-      qs("m1-lim").value = ci.m1.l;
+      qs("m1-lim").value = lc(ci.m1.l);
       qs("m2-per").value = ci.m2.p;
       qs("m2-cnt").value = ci.m2.c;
       qs("m2-sq").checked = ci.m2.s ? "checked" : "";
       qs("m2-sq2").checked = ci.m2.s2 ? "checked" : "";
-      qs("m2-m").value = ci.m2.m;
-      qs("m2-lim").value = ci.m2.l;
+      qs("m2-m").value = lc(ci.m2.m);
+      qs("m2-lim").value = lc(ci.m2.l);
       qs("m2-ps").value = `${ci.m2.ps}`.padStart(2, "0");
       qs("m2-pe").value = `${ci.m2.pe}`.padStart(2, "0");
       qs("m2-ps2").value = `${ci.m2.ps2}`.padStart(2, "0");
@@ -277,6 +279,11 @@
       c.cnt = n(qs("cnt").value);
       c.hist = n(qs("hist").value);
       c.vat = n(qs("vat").value);
+      //currency: KVS keeps the fees and limits in the local currency (the form shows them so, see lc)
+      //The euro is "" on the page (see curSet), saved as EUR like the other currencies
+      c.cur = qs("cur").value || "EUR";
+      c.dw = lc(c.dw);
+      c.nw = lc(c.nw);
       c.day = n(qs("day").value);
       c.night = n(qs("night").value);
       c.tt = n(qs("tt").value) >> 8 & 1;
@@ -338,8 +345,9 @@
       ci.m2.s = qs("m2-sq").checked ? 1 : 0;
       //v10: custom period 2 has its own setting
       ci.m2.s2 = qs("m2-sq2").checked ? 1 : 0;
-      ci.m2.m = avgn("m2-m");
-      ci.m2.l = avgn("m2-lim");
+      //currency: 9999 and 99999 are saved as the limits that are not in use (see nines)
+      ci.m2.m = nines(avgn("m2-m"), 1);
+      ci.m2.l = nines(avgn("m2-lim"), -1);
       ci.m2.ps = limit(0, n(qs("m2-ps").value), 23);
       ci.m2.pe = limit(ci.m2.ps, n(qs("m2-pe").value), 24);
       ci.m2.ps2 = limit(0, n(qs("m2-ps2").value), 23);
@@ -373,7 +381,7 @@
         throw new Error(res.txt + " | " + res2.txt);
       }
 
-      await getData(`${URLS}?r=r&i=${inst}`);
+      await getData(`${URLS}?r=r&i=${inst}${curQ()}`);
 
       //v10: the form is filled from the device when it has the new settings (see saved)
       saved = canon(ci) + canon(c);
@@ -497,9 +505,9 @@
   //VAT: decimal number, max 99.99
   addMask(["vat"], true, false, false, 2);
   //Transfer fees: decimal numbers, max 999.99
-  addMask(["day", "night"], true, false, false, 3);
+  addMask(["day", "night"], true, false, false, 5);
   //Price limits: decimal numbers (can be negative), max 999.99, or "avg"
-  addMask(["m1-lim", "m2-lim", "m2-m"], true, true, true, 3);
+  addMask(["m1-lim", "m2-lim", "m2-m"], true, true, true, 5);
   //Minutes and hours of custom periods: integers, max 2 digits
   addMask(["min", "m2-ps", "m2-pe", "m2-ps2", "m2-pe2"], false, false, false, 2);
   //Duration of the manual force: decimal number, max 99.99 hours

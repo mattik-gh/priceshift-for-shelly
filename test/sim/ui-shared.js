@@ -31,7 +31,7 @@ function uiShared(lang = 'fi', doc = {}) {
   const LANG = lang;
   const TR = lang == 'en' ? translations() : {};
 
-  return { LANG, TR, ...new Function('LANG', 'TR', 'doc', `${match[0]}; return { t, tr, dur, pad2, drawChart, maskNum, msg, n, limit, canon };`)(LANG, TR, doc), feeAt: feeAt() };
+  return { LANG, TR, ...new Function('LANG', 'TR', 'doc', `${match[0]}; return { t, tr, dur, pad2, drawChart, maskNum, msg, n, limit, canon, FX, CU, pr };`)(LANG, TR, doc), feeAt: feeAt(), ...currency() };
 }
 
 /** Siirtomaksu ajan mukaan (feeAt) tiedostosta tab-status.html sellaisenaan */
@@ -45,4 +45,20 @@ function feeAt() {
   return new Function(`return ${match[1]}`)();
 }
 
-module.exports = { uiShared, translations };
+/**
+ * valuutta: asetussivun valuuttafunktiot (lc, curOpt, curChg) tiedostosta index.html sellaisinaan (currency-start ... currency-end).
+ * Kurssi FX = 1 (asetukset euroina). fetch, document, n, msg ja t annetaan testistä.
+ */
+function currency(env = {}) {
+  const html = fs.readFileSync(path.join(DIR, 'index.html'), 'utf8');
+  const match = /\/\* currency-start[\s\S]*?\/\* currency-end \*\//.exec(html);
+
+  if (!match) {
+    throw new Error('index.html: valuuttafunktioita ei löydy');
+  }
+  let CU = 'c/kWh';
+  return new Function('FX', 'CU', 'fetch', 'document', 'n', 'msg', 't', `${match[0]}; return { lc, curOpt, curChg, nines, curSet, cuOf, curQ };`)(
+    1, CU, env.fetch, env.document || { querySelector: () => null, querySelectorAll: () => [] }, env.n || Number, env.msg || (() => { }), env.t || (x => x));
+}
+
+module.exports = { uiShared, translations, currency };

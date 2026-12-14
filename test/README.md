@@ -43,7 +43,7 @@ Skriptin lokin saa näkyviin asettamalla ympäristömuuttujan `SIM_LOG=1`.
 
 ## Testien määrä ja kesto
 
-Simulaattoritestejä on 1473. `npm test` ajaa ne kahdesti, lähdekoodia ja koontiversiota vastaan. Kumpikin ajo kestää noin 15 sekuntia.
+Simulaattoritestejä on 1514. `npm test` ajaa ne kahdesti, lähdekoodia ja koontiversiota vastaan. Kumpikin ajo kestää noin 15 sekuntia.
 
 | Kokonaisuus | Testejä |
 | --- | --- |
@@ -300,7 +300,8 @@ Testi mukautuu laitteen lähtöjen määrään: usean lähdön laitteella ajetaa
 - Shellyn kelloa voi siirtää vain eteenpäin laitteen käynnistyshetkestä, joten testit siirtyvät tulevaan aikaan ja palaavat lopuksi nykyhetkeen.
 - Vuorokauden vaihde voidaan testata vain kello 15:n jälkeen, kun huomisen hinnat on julkaistu. Aiemmin ajettuna testi ohittaa sen kohdan ja kertoo syyn.
 - Eleringillä ei ole hintoja tuleville kellonsiirtopäiville. Siksi kellonsiirrot testataan laitteella testirajapinnalla (`--dst`), ks. alla.
-- Jos laite synkronoi kellonsa kesken testin, kyseinen tarkistus epäonnistuu. Aja testi silloin uudelleen.
+- Laitteen oma aikasynkronointi (SNTP) ohjataan kellotestien ajaksi osoitteeseen `invalid.invalid`, jotta laite ei siirrä kelloa kesken testin takaisin oikeaan aikaan. Laite ottaa palvelimen käyttöön vasta uudelleenkäynnistyksen jälkeen, joten testi käynnistää laitteen uudelleen, kun laite sitä pyytää, ja asettaa kellon. Lopuksi alkuperäinen palvelin palautetaan samoin. Jos testi keskeytyy ja testiosoite jää laitteeseen, seuraava testiajo palauttaa oletuspalvelimen (`time.cloudflare.com`) ennen muita testejä.
+- Testi tarkistaa lopuksi, ettei laite synkronoinut kelloaan testin aikana (`last_sync_ts`). Jos se synkronoi, tarkistus epäonnistuu ja kertoo ajan: kellotestien muut virheet voivat johtua siitä.
 - Kellotestit laskevat kellonajat testikoneen aikavyöhykkeellä, joten laitteen ja testikoneen aikavyöhykkeen pitää olla sama. Testi tarkistaa tämän alussa ja ohittaa kellotestit, jos aikavyöhykkeet eroavat.
 - Vanhoissa laiteohjelmistoissa (esim. Gen 2:n 1.3.2) ei ole kellon asetusta (`Sys.SetTime`), joten kellotestit ajetaan niillä vasta laiteohjelmiston päivityksen jälkeen.
 
@@ -322,6 +323,7 @@ Kellotestin keskiyö tarkistaa myös, että varmistushaku odottaa laitekohtaisen
 ## Mitä kukin taso ei kata
 
 - **Muisti ja kutsupino:** laitteen 25 kilotavun muistiraja ja pinon syvyys eivät toistu Node.js:ssä. `memory.test.js` antaa arvion tietoerien koosta, mutta todellinen huippu luetaan laitteelta (`Script.GetStatus` -> `mem_peak`). Pinon loppumista ei voi havaita kuin laitteella.
+- **Muistitestit tehdään laiteohjelmistolla 2.0.3.** Laiteohjelmistosta 2.2.0 alkaen skriptin muistilukemat kasvavat käytännössä koko muistin verran ennen roskien keruuta, joten ne eivät kerro todellista käyttöä. Laitetesti ohittaa silloin muistitarkistukset ja kertoo sen tulosteessa.
 - **Tulkin erot:** Shelly ajaa muokattua Espruino-tulkkia. Node.js hyväksyy asioita, jotka laitteessa kaatuvat. Havaittuja eroja: sisäkkäiset nimettömät funktiot, `JSON.stringify` ja virheellinen UTF-8, kokonaislukujen muistinkulutus, lokirivin 128 merkin raja.
 - **Nopeus:** simulaattorissa kaikki on välitöntä. Laitteessa yksi lause kestää 0,2-0,5 millisekuntia ja funktiokutsu 2-3 millisekuntia.
 - **Verkko:** TLS:ää ja oikeita viiveitä ei simuloida, ja vastauksen HTTP-otsakkeet ovat pelkistetyt.

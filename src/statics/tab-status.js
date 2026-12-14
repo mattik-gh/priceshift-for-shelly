@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -79,7 +79,7 @@
         qs("s-mode").innerHTML = MODE_STR[ci.mode];
 
         qs("s-now").innerHTML = d.p[0].length > 0
-          ? `${s.p[0].now.toFixed(2)} c/kWh`
+          ? `${pr(s.p[0].now)} ${CU}`
           : "";
 
         if (ci.q && d.p[0].length > 0) {
@@ -100,7 +100,7 @@
               sum += price / 10.0 * (100 + (price > 0 ? c.vat : 0)) / 100.0 + fee;
             }
 
-            qs("s-now").innerHTML = `${(sum / (last - slot)).toFixed(2)} c/kWh (${unit / 60} min)`;
+            qs("s-now").innerHTML = `${pr(sum / (last - slot))} ${CU} (${unit / 60} min)`;
           }
         }
 
@@ -238,7 +238,7 @@
 
         //v10: new - last column is the average price of the planned on-time (filled in buildPriceList())
         //v11: the rows without line breaks and indents (smaller file, same page)
-        return `${header}<tr><td>${priceInfo.avg.toFixed(2)} c/kWh</td><td>${low.toFixed(2)} c/kWh</td><td>${high.toFixed(2)} c/kWh</td><td id="s-pc"></td></tr>`;
+        return `${header}<tr><td>${pr(priceInfo.avg)} ${CU}</td><td>${pr(low)} ${CU}</td><td>${pr(high)} ${CU}</td><td id="s-pc"></td></tr>`;
       }
 
       //Price info for the selected day
@@ -479,7 +479,7 @@
           chart.push({ t: formatTime(date, false), p: price, f: feeAt(c, date), c: cmd, a: active, g: pd[i] });
 
           rows[i < prices.length / 2 ? 0 : 1] +=
-          `<tr style="${active ? `font-weight:bold;` : ``}${(bg ? "background:#ededed;" : "")}"><td class="fit">${formatTime(date, false)}</td><td>${price.toFixed(2)} c/kWh</td>`
+          `<tr style="${active ? `font-weight:bold;` : ``}${(bg ? "background:#ededed;" : "")}"><td class="fit">${formatTime(date, false)}</td><td>${pr(price)} ${CU}</td>`
           + `<td><span>${cmd ? "&#x2714;" : ""}</span>${fon || foff ? `<span>**</span>` : ""}</td></tr>`;
         }
 
@@ -488,7 +488,7 @@
         qs("s-bn").style.display = shade ? "block" : "none";
         //Average price of the planned on-time
         let on = chart.filter(x => x.c);
-        qs("s-pc").innerHTML = on.length ? `${(on.reduce((a, x) => a + x.p, 0) / on.length).toFixed(2)} c/kWh` : "-";
+        qs("s-pc").innerHTML = on.length ? `${pr(on.reduce((a, x) => a + x.p, 0) / on.length)} ${CU}` : "-";
         //v11: the chart is redrawn only when it changes, so an open tooltip does not flicker on the refresh
         //v11: with the hour resolution, the script keeps an hour on only for the first m minutes (Ohjausminuutit),
         //and with inverted control the output is on for the rest of the hour (the command before inverting is x.c != i)

@@ -111,6 +111,16 @@ const fmt = (e) => { const d = new Date(e * 1000); return `${d.getDate()}.${d.ge
 let scriptId = 1;
 /** Laitteen tiedot (Shelly.GetDeviceInfo) - luetaan ajon alussa */
 let info;
+/**
+ * Muistitestit vain laiteohjelmistolla alle 2.2.0: versiosta 2.2.0 alkaen skriptin muistilukemat (käytössä, huippu) kasvavat
+ * käytännössä koko muistin verran ennen roskien keruuta (Shellyn tarkoituksellinen muutos), joten ne eivät kerro mitään.
+ * Muistitestit tehdään laiteohjelmistolla 2.0.3
+ */
+let MEM = true;
+/** SNTP-palvelin kellotestien ajaksi: varattu nimi, jota ei ole olemassa, joten laite ei voi siirtää kelloa takaisin oikeaan aikaan */
+const SNTP_TEST = 'invalid.invalid';
+/** Shellyn oletuspalvelin (palautetaan, jos keskeytynyt testi jätti laitteeseen testipalvelimen) */
+const SNTP_DEFAULT = 'time.cloudflare.com';
 
 async function rpc(method, params) {
   const res = await fetch(`${BASE}/rpc`, { method: 'POST', body: JSON.stringify({ id: 1, method, params }) });
@@ -121,6 +131,26 @@ async function rpc(method, params) {
     throw err;
   }
   return json.result;
+}
+
+/**
+ * SNTP-palvelimen vaihto. Laite ottaa sen käyttöön vasta uudelleenkäynnistyksen jälkeen (restart_required) - ilman sitä se
+ * synkronoi kellonsa vanhalta palvelimelta kesken kellotestien. Laite käynnistetään uudelleen, ja kello asetetaan tämän koneen
+ * ajaan (testipalvelimella laite ei saa aikaa itse). Palauttaa true, jos laite käynnistettiin uudelleen
+ */
+async function sntpSet(server) {
+  const r = await rpc('Sys.SetConfig', { config: { sntp: { server } } });
+  if (!r || !r.restart_required) {
+    return false;
+  }
+  await rpc('Shelly.Reboot', {}).catch(() => { });
+  await sleep(5000);
+  const up = await waitFor(() => rpc('Sys.GetStatus'), x => x.uptime < 180 && !x.restart_required, 120000, 2000);
+  if (!up) {
+    throw new Error(`laite ei palannut uudelleenkäynnistyksestä (SNTP-palvelin ${server})`);
+  }
+  await rpc('Sys.SetTime', { unixtime: Math.floor(Date.now() / 1000) });
+  return true;
 }
 
 /** Pyyntö skriptille. Odottaa, jos skriptin suoritus on aktiivinen (503) */
@@ -334,8 +364,10 @@ async function testStart(file, code = null) {
   check('tämän päivän hinnat haettu', today.length * st.s.p[0].sl >= 23 * 3600, `${today.length} jaksoa, jakso ${st.s.p[0].sl} s, haettu ${fmt(st.s.p[0].ts)}`);
   if (afternoon) check('huomisen hinnat haettu (kello on yli 15)', unpack(st.p[1]).length > 0, `${unpack(st.p[1]).length} jaksoa`);
   check('hintahaussa ei virheitä', st.s.errTot === 0, `virheitä ${st.s.errTot}`);
-  check('skriptimuistin koko', m.mem_used + m.mem_free > 20000, `käytössä ${m.mem_used} + vapaana ${m.mem_free} = ${m.mem_used + m.mem_free} tavua`);
-  check('muistihuippu alle 22 000 tavua', m.mem_peak < 22000, `huippu ${m.mem_peak}, käytössä ${m.mem_used}`);
+  if (MEM) {
+    check('skriptimuistin koko', m.mem_used + m.mem_free > 20000, `käytössä ${m.mem_used} + vapaana ${m.mem_free} = ${m.mem_used + m.mem_free} tavua`);
+    check('muistihuippu alle 22 000 tavua', m.mem_peak < 22000, `huippu ${m.mem_peak}, käytössä ${m.mem_used}`);
+  }
   //Yleiset asetukset ja ohjaus #1 ovat aina olemassa (ohjaukset #2 ja #3 vain, jos ne ovat käytössä)
   check('asetukset luotu', (await Promise.all(KEYS.slice(0, 2).map(kvsGet))).every(v => typeof v === 'string' && v.startsWith('[1,')));
   return true;
@@ -475,7 +507,7 @@ async function testPages() {
   check('tuntematon pyyntö palauttaa 404', (await get('r=xyz')).status === 404);
   check('ohjaus, jota ei ole, palauttaa vain yleisen tilan', !('si' in await (await get('r=s&i=9')).json()));
   const m = await scriptStatus();
-  check('skripti käynnissä sivulatausten jälkeen', m.running, `muistihuippu ${m.mem_peak}`);
+  check('skripti käynnissä sivulatausten jälkeen', m.running, MEM ? `muistihuippu ${m.mem_peak}` : '');
 }
 
 async function testConfig() {
@@ -500,7 +532,9 @@ async function testConfig() {
     await sleep(2500);
     mem[cnt] = (await scriptStatus()).mem_used;
   }
-  check('ohjausten määrä 1 vie vähemmän muistia kuin 3', mem[1] < mem[3], `1: ${mem[1]} tavua, 3: ${mem[3]} tavua`);
+  if (MEM) {
+    check('ohjausten määrä 1 vie vähemmän muistia kuin 3', mem[1] < mem[3], `1: ${mem[1]} tavua, 3: ${mem[3]} tavua`);
+  }
   await common({ cnt: 1 });
   check('ohjaus #2 ei ole käytössä, kun määrä on 1', !('si' in await (await get('r=s&i=1')).json()));
   await common({ cnt: 3 });
@@ -656,7 +690,7 @@ async function testPrices() {
   }
 
   const m = await scriptStatus();
-  check('skripti käynnissä, muistihuippu alle 22 000 tavua', m.running && m.mem_peak < 22000, `käytössä ${m.mem_used}, huippu ${m.mem_peak}`);
+  check(MEM ? 'skripti käynnissä, muistihuippu alle 22 000 tavua' : 'skripti käynnissä', m.running && (!MEM || m.mem_peak < 22000), MEM ? `käytössä ${m.mem_used}, huippu ${m.mem_peak}` : '');
   await cfg(0, { en: 0 });
 }
 
@@ -710,7 +744,9 @@ async function testProxy() {
   await rpc('Script.Start', { id: scriptId });
   st = await waitFor(() => state(0), x => x.s.p[0].ts > 0 && x.s.fPk > 0, 60000, 1000);
   const m = await scriptStatus();
-  check('muisti: hintahaun huippu proxylta', !!st && st.s.fPk < 14000, st ? `fPk ${st.s.fPk} (Eleringillä noin 18 500), levossa ${m.mem_used}` : 'ei hintoja');
+  if (MEM) {
+    check('muisti: hintahaun huippu proxylta', !!st && st.s.fPk < 14000, st ? `fPk ${st.s.fPk} (Eleringillä noin 18 500), levossa ${m.mem_used}` : 'ei hintoja');
+  }
   const errors2 = st ? st.s.errTot : 0;
 
   //Proxy ei vastaa (väärä polku): virhe lasketaan, skripti jatkaa, hintalähde ei ole virheellinen
@@ -1006,7 +1042,7 @@ async function testAddon(name) {
   }
 
   const m = await scriptStatus();
-  check('skripti käynnissä, muistihuippu alle 22 000 tavua', m.running === true && m.mem_peak < 22000, `käytössä ${m.mem_used}, huippu ${m.mem_peak}`);
+  check(MEM ? 'skripti käynnissä, muistihuippu alle 22 000 tavua' : 'skripti käynnissä', m.running === true && (!MEM || m.mem_peak < 22000), MEM ? `käytössä ${m.mem_used}, huippu ${m.mem_peak}` : '');
   await cfg(0, { en: 0 });
 }
 
@@ -1118,7 +1154,7 @@ async function testSchedule() {
   check('selite tyhjennetty', st.si.str === '', `"${st.si.str}"`);
 
   const m = await scriptStatus();
-  check('skripti käynnissä, muistihuippu alle 22 000 tavua', m.running === true && m.mem_peak < 22000, `käytössä ${m.mem_used}, huippu ${m.mem_peak}`);
+  check(MEM ? 'skripti käynnissä, muistihuippu alle 22 000 tavua' : 'skripti käynnissä', m.running === true && (!MEM || m.mem_peak < 22000), MEM ? `käytössä ${m.mem_used}, huippu ${m.mem_peak}` : '');
   await cfg(0, { en: 0 });
   await outSet(a, false);
 }
@@ -1144,6 +1180,15 @@ function confirm(question) {
   } catch (e) {
     console.error(`Laitteeseen ${BASE} ei saada yhteyttä: ${e.message}`);
     process.exit(1);
+  }
+  const ver = String(info.ver || '').split(/[.-]/).map(Number);
+  MEM = ver[0] < 2 || (ver[0] === 2 && ver[1] < 2);
+
+  //Keskeytynyt kellotesti on voinut jättää laitteeseen testipalvelimen: palautetaan oletus aina ennen testejä
+  const sntp = ((await rpc('Sys.GetConfig')).sntp || {}).server;
+  if (sntp === SNTP_TEST) {
+    const rebooted = await sntpSet(SNTP_DEFAULT);
+    console.log(`SNTP-palvelin oli testin jäljiltä ${SNTP_TEST}: palautettu ${SNTP_DEFAULT}${rebooted ? ' (laite käynnistettiin uudelleen)' : ''}`);
   }
 
   for (const file of [FILE, ADDON_FILE]) {
@@ -1220,11 +1265,24 @@ function confirm(question) {
   } else {
     console.log('\n(--yes: vahvistusta ei kysytty)');
   }
+  if (!MEM) {
+    console.log(`laiteohjelmisto ${info.ver} (>= 2.2.0): muistitestejä ei tehdä`);
+  }
 
   const started = Date.now();
+  //Kellotestit: laitteen oma aikasynkronointi pois testin ajaksi (muuten se voi siirtää kellon kesken testin takaisin
+  //oikeaan aikaan, ja odotus päättyy satunnaisesti virheeseen). Palvelin palautetaan lopuksi
+  const sntpOrig = (CLOCK || DST) ? (((await rpc('Sys.GetConfig')).sntp || {}).server || SNTP_DEFAULT) : null;
+  //Viimeisin synkronointi testin alussa: muuttunut arvo lopussa kertoo, että laite synkronoi kellonsa kesken testin
+  let syncStart = null;
 
   try {
     let stored = null;
+    if (sntpOrig) {
+      const rebooted = await sntpSet(SNTP_TEST);
+      console.log(`\n  SNTP-palvelin testin ajaksi ${SNTP_TEST}${rebooted ? ' (laite käynnistettiin uudelleen)' : ''}`);
+      syncStart = (await rpc('Sys.GetStatus')).last_sync_ts;
+    }
     if (FRESH || UPGRADE) {
       await clearSettings();
     }
@@ -1272,6 +1330,11 @@ function confirm(question) {
   } finally {
     section('Palautus');
     try {
+      if (sntpOrig) {
+        const sync = (await rpc('Sys.GetStatus')).last_sync_ts;
+        check('laite ei synkronoinut kelloa kesken kellotestien (SNTP)', sync === syncStart,
+          sync === syncStart ? '' : `synkronoitu ${fmt(sync)}: kellotestien virheet voivat johtua siitä`);
+      }
       if (CLOCK || DST) await rpc('Sys.SetTime', { unixtime: Math.floor(Date.now() / 1000) });
       //Uusi asennus ja päivitys: skripti pysäytetään, jotta se ei kirjoita muistissa olevia asetuksia takaisin
       if (FRESH || UPGRADE) await rpc('Script.Stop', { id: scriptId });
@@ -1313,7 +1376,15 @@ function confirm(question) {
       const m = await scriptStatus().catch(() => ({}));
       const sys = await rpc('Sys.GetStatus');
       console.log(`  asetukset palautettu, releet ${await relays()} (ennen testiä ${relaysBefore}), kellon ero ${sys.unixtime - Math.floor(Date.now() / 1000)} s`);
-      console.log(`  skripti käynnissä: ${m.running}, muisti käytössä ${m.mem_used}, huippu ${m.mem_peak}`);
+      console.log(`  skripti käynnissä: ${m.running}${MEM ? `, muisti käytössä ${m.mem_used}, huippu ${m.mem_peak}` : ''}`);
+      //SNTP-palvelin viimeisenä: uudelleenkäynnistys käynnistää myös skriptin (Run on startup), ja laite synkronoi kellonsa
+      if (sntpOrig) {
+        const rebooted = await sntpSet(sntpOrig);
+        if (rebooted) {
+          await waitFor(() => state(0), st => st.s.p[0].ts > 0, 90000, 2000);
+        }
+        console.log(`  SNTP-palvelin palautettu (${sntpOrig})${rebooted ? `, laite käynnistetty uudelleen, skripti käynnissä: ${(await scriptStatus().catch(() => ({}))).running}` : ''}`);
+      }
     } catch (e) {
       console.log(`  PALAUTUS EPÄONNISTUI: ${e.message}`);
       console.log(`  Asetukset ennen testiä: ${JSON.stringify(backup)}`);

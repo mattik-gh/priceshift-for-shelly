@@ -239,7 +239,9 @@ describe('muistin käytön arvio', () => {
     //Raja nostettiin 55 000 -> 58 000 B (v11, Energy-Charts pääskriptissä n. 1,9 kt). Laitteen raja tarkistetaan alla.
     //28.11.2026 58 000 -> 58 500 B (siirtotuotteen valmiit tariffit asetussivulla): lisäosaversioihin jää laitteen rajaan n. 0,9 kt.
     //28.11.2026 58 500 -> 58 800 B (muiden päivien maksut dw ja nw): suurimmalla lisäosaversiolla jää laitteen rajaan n. 0,4 kt.
-    assert.ok(dist.length <= 58800, `skriptin koko ${dist.length} B (hälyraja 58 800 B)`);
+    //9.12.2026 currency-kokeilu 58 800 -> 61 000 B (paikallinen valuutta ja sen vaihdon muunnos asetussivulla): lisäosaversioista jätetään pois asetussivun ohjeet (noHints), joten ne mahtuvat laitteen rajaan.
+    //9.12.2026 61 000 -> 61 500 B (valuuttakokeilu: 9999 ja 99999 käyttämättöminä rajoina).
+    assert.ok(dist.length <= 61500, `skriptin koko ${dist.length} B (hälyraja 61 500 B)`);
   });
 
   //v11: jokainen koottu skripti (pääskripti, lisäosaversiot, asetusskripti ja proxyt) mahtuu laitteeseen

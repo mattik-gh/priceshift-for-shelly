@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -106,6 +106,12 @@ let dur = (min) => `${min >= 60 || !min ? `${Math.floor(min / 60)}h` : ""}${min 
  */
 let pad2 = (n) => ("" + n).padStart(2, "0");
 
+/** currency: rate (1 EUR = FX units) and unit of the local currency, EUR: 1 and c/kWh (see updateLoop) */
+let FX = 1;
+let CU = "c/kWh";
+/** currency: price [c/kWh] in the local currency as text */
+let pr = (v) => (v * FX).toFixed(2);
+
 /**
  * v10: Returns HTML of the price chart of the status page
  * Bar = price (light part = transfer fee, dark part = energy), strip below the bars = planned control
@@ -127,15 +133,15 @@ let drawChart = (max, items, unit, m) => {
   items.forEach((x, i) => {
     //Note: energy is never below zero in the chart (negative price is not a cost for the user)
     let total = Math.max(x.p, x.f, 0);
-    let p = x.p.toFixed(2);
-    let e = (x.p - x.f).toFixed(2);
-    let f = x.f.toFixed(2);
+    let p = pr(x.p);
+    let e = pr(x.p - x.f);
+    let f = pr(x.f);
 
     //Tooltip of the bar in two rows (&#10; = line break)
     //v11: tooltips are in data-t (shown at once by CSS, also on a touch screen), not in title
     bars += `<i class="${x.a ? "a" : ""}" style="height:${(total / max * 100).toFixed(1)}%;--f:${(total > 0 ? Math.max(x.f, 0) / total * 100 : 0).toFixed(1)}%" data-t="${x.c
-      ? t`${x.t} - ohjaus päällä&#10;${p} c/kWh (energia ${e} + siirto ${f})`
-      : t`${x.t} - ohjaus pois&#10;${p} c/kWh (energia ${e} + siirto ${f})`}"></i>`;
+      ? t`${x.t} - ohjaus päällä&#10;${p} ${CU} (energia ${e} + siirto ${f})`
+      : t`${x.t} - ohjaus pois&#10;${p} ${CU} (energia ${e} + siirto ${f})`}"></i>`;
 
     per += x.g && !one
       ? `<i class="${x.g[2] % 2 ? "l" : "d"}" data-t="${t`Jakso ${items[x.g[0]].t} - ${x.g[1] < items.length ? items[x.g[1]].t : "24:00"}`}"></i>`
@@ -162,7 +168,7 @@ let drawChart = (max, items, unit, m) => {
     strip += `<i class="on${a == i ? " l" : ""}${b == i ? " r" : ""}" data-t="${t`Ohjaus päällä ${items[a].t} - ${m ? x.t.slice(0, 3) + pad2(m) : b + 1 < items.length ? items[b + 1].t : "24:00"} (${dur(m || (b - a + 1) * unit / 60)})`}"></i>`;
   });
 
-  return `<div class="g"><div class="gy"><span>${max}</span><span>${max / 2}</span><span>0</span></div><div class="gb">${bars}</div></div>`
+  return `<div class="g"><div class="gy"><span>${Math.round(max * FX)}</span><span>${Math.round(max * FX / 2)}</span><span>0</span></div><div class="gb">${bars}</div></div>`
     + `${per.includes("data-t=") ? `<div class="gp">${per}</div>` : ""}<div class="gs">${strip}</div>`
     + `<div class="gx"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
 };
@@ -523,6 +529,8 @@ let updateLoop = async () => {
 
     } else if (res.ok) {
       state = res.data;
+      //currency: rate and unit of the local currency (see index.html)
+      curSet(state);
 
       //v10: status format changed - raw price of each slot [0.01 EUR/MWh] (before: rows [epoch, price] with VAT and fees)
       //Prices are calculated in tab-status.js (calcPrices), start time and slot length are in state.s.p[x].st and .sl

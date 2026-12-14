@@ -1,6 +1,6 @@
 <!--
 /**
-* PriceShift 11.0.0 - electricity price control for Shelly
+* PriceShift 11.1.0 - electricity price control for Shelly
 * https://github.com/mattik-gh/priceshift-for-shelly
 *
 * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -52,6 +52,106 @@
     <div id="src"></div>
   </div>
   <script>
+    /* currency-start (also used by the tests, see test/sim/ui-shared.js) */
+    /** currency: factor from the saved currency to the currency chosen on the settings page (not saved yet, see curChg) */
+    let FXC = 1;
+
+    /** currency: unit of the price in the currency c ("" = EUR on the page, see curSet) */
+    let cuOf = (c) => c ? ({ SEK: "öre", NOK: "øre", DKK: "øre", PLN: "gr", CZK: "hal", CHF: "Rp", RON: "bani", HUF: "fillér" }[c] || c + "/100") + "/kWh" : "c/kWh";
+
+    /** currency: fee or limit [c/kWh] in the local currency for the settings, rounded to 2 decimals (not "avg", or exactly -999 or 999:
+     *  the limits that are not in use) */
+    let lc = (v) => typeof v == "number" && v != -999 && v != 999 ? Math.round(v * FX * FXC * 100) / 100 : v;
+
+    /** currency: limit 9999 or 99999 (s = 1) or -9999 or -99999 (s = -1) -> 999 * s, the limit that is not in use */
+    let nines = (v, s) => v * s == 9999 || v * s == 99999 ? 999 * s : v;
+
+    /**
+     * currency: rate and unit of the local currency (FX, CU in s.js) from the state - here, as s.js is full (see test/memory.test.js)
+     * The script converts the fees and limits to EUR when the rate is known (s.fx), the page shows them in the local currency.
+     * The settings page keeps the unit of the currency chosen there until it is saved (see curChg)
+     */
+    let curSet = (st) => {
+      let cs = document.querySelector("#cur");
+      //The script saves the euro as EUR, the page handles it as "" (as the test versions saved it)
+      if (st.c.cur == "EUR") {
+        st.c.cur = "";
+      }
+      //Rate not known yet (for example just after a change of the currency): no prices, as the fees are not converted yet
+      if (st.c.cur && !st.s.fx) {
+        st.p = ["", ""];
+      }
+      FX = st.c.cur && st.s.fx ? st.s.fx : 1;
+      CU = cuOf(st.c.cur);
+      document.querySelectorAll(".cu").forEach(e => e.innerHTML = cs && e.closest("#cfg") ? cuOf(cs.dataset.c) : CU);
+      //The rate of the saved currency (not while a changed currency waits for saving, see curChg)
+      if (cs && cs.dataset.c == cs.dataset.s) {
+        fxShow(cs, st.s.fx);
+      }
+    };
+
+    /** currency: the rate after the currency on the settings page, r = rate (0 = not known yet), nothing with EUR */
+    let fxShow = (e, r) => {
+      let x = document.querySelector("#fxr");
+      if (!x) {
+        e.insertAdjacentHTML("afterend", ` <span id="fxr" class="fx"></span>`);
+        x = document.querySelector("#fxr");
+      }
+      if (x) {
+        x.innerHTML = e.dataset.c ? (r > 0 ? `1 EUR = ${r} ${e.dataset.c}` : t("kurssia haetaan")) : "";
+      }
+    };
+
+    /** currency: options of the currency on the settings page (ECB currencies), c = saved currency */
+    let curOpt = (e, c) => {
+      e.innerHTML = ",SEK,NOK,DKK,PLN,CZK,HUF,RON,CHF".split(",").map(x => `<option value="${x}">${x || "EUR"}</option>`).join("");
+      e.value = e.dataset.c = e.dataset.s = c == "EUR" ? "" : c;
+      e.onchange = () => curChg(e);
+      FXC = 1;
+      fxShow(e, typeof state != "undefined" && state ? state.s.fx : 0);
+    };
+
+    /**
+     * currency: the currency was changed on the settings page - the fees and limits in the form are converted to the new
+     * currency at the rate of the day (ECB), so the control does not change when the settings are saved.
+     * e.dataset.c = currency of the values in the form. The values that are not in the form are converted when saved (see lc)
+     */
+    let curChg = async (e) => {
+      let o = e.dataset.c;
+      let c = e.value;
+      try {
+        let r = o || c ? (await (await fetch("https://api.frankfurter.dev/v1/latest?from=EUR&to=" + [o, c].filter(x => x))).json()).rates : {};
+        let f = (c ? r[c] : 1) / (o ? r[o] : 1);
+        if (!(f > 0)) {
+          throw 0;
+        }
+        ["day", "night", "m1-lim", "m2-lim", "m2-m"].forEach(i => {
+          let x = document.querySelector("#" + i);
+          let v = n(x.value);
+          //-999 and 999 (also 9999 and 99999, see nines) are the limits that are not in use (Aina päällä -raja and the maximum price)
+          if (x.value !== "" && v == v && Math.abs(nines(v, Math.sign(v))) != 999) {
+            x.value = Math.round(v * f * 100) / 100;
+          }
+        });
+        e.dataset.c = c;
+        e.dataset.r = c ? r[c] : 0;
+        FXC *= f;
+        fxShow(e, e.dataset.r);
+        //The unit of the settings page at once (the status page changes when the settings are saved, see curSet)
+        document.querySelectorAll("#cfg .cu").forEach(x => x.innerHTML = cuOf(c));
+      } catch (err) {
+        e.value = o;
+        msg(t("Valuuttakurssia ei saatu"), true);
+      }
+    };
+    /** currency: parameter of the reload request after saving: the rate of a new currency (see curChg), so the script converts
+     *  the settings at once (otherwise it waits for its own fetch of the rate) */
+    let curQ = () => {
+      let e = document.querySelector("#cur");
+      return e && e.dataset.c != e.dataset.s && e.dataset.r > 0 ? "&fx=" + e.dataset.r : "";
+    };
+    /* currency-end */
+
     /* If true, development environment is active (http is served from localhost) */
     const DEV = window.location.origin.includes("localhost");
 

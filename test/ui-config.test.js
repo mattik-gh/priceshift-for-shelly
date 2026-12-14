@@ -36,7 +36,7 @@ function configPage(state) {
   const alerts = [];
 
   const el = (id) => elements[id] ?? (elements[id] = {
-    value: '0', checked: false, innerHTML: '', style: {}, dataset: {},
+    value: '0', checked: false, innerHTML: '', style: {}, dataset: {}, insertAdjacentHTML: () => { },
     addEventListener: (type, fn) => { listeners[`${id}:${type}`] = fn; }
   });
 
@@ -268,23 +268,23 @@ describe('asetussivu: kentät tallennuksen jälkeen', () => {
 describe('asetussivu: numerokenttien pituusrajat', () => {
   const typed = (p, id, value) => { p.type(id, value); return p.el(id).value; };
 
-  test('hintarajat: enintään 3 numeroa ja 2 desimaalia, miinus ja avg sallittu', () => {
+  test('hintarajat: enintään 5 numeroa (valuuttakokeilu: esim. HUF) ja 2 desimaalia, miinus ja avg sallittu', () => {
     const p = page({ mode: 2 });
 
     for (const id of ['m1-lim', 'm2-lim', 'm2-m']) {
       assert.equal(typed(p, id, '12.345678'), '12.34');
       assert.equal(typed(p, id, '-999.999'), '-999.99');
-      assert.equal(typed(p, id, '12345'), '123');
-      assert.equal(typed(p, id, '1234,5'), '123,5');
+      assert.equal(typed(p, id, '1234567'), '12345');
+      assert.equal(typed(p, id, '123456,5'), '12345,5');
       assert.equal(typed(p, id, '-0,5'), '-0,5');
       assert.equal(typed(p, id, 'avg'), 'avg');
     }
   });
 
-  test('siirtomaksut: enintään 999.99, ALV: enintään 99.99', () => {
+  test('siirtomaksut: enintään 99999.99 (valuuttakokeilu), ALV: enintään 99.99', () => {
     const p = page({ mode: 2 });
 
-    assert.equal(typed(p, 'day', '1234.567'), '123.56');
+    assert.equal(typed(p, 'day', '123456.567'), '12345.56');
     assert.equal(typed(p, 'night', '12,456'), '12,45');
     assert.equal(typed(p, 'vat', '26,255'), '26,25');
     assert.equal(typed(p, 'vat', '255'), '25');
@@ -378,7 +378,7 @@ describe('asetussivu: asetusten enimmäispituus (Shellyn raja 253 tavua per arvo
     assert.match(calls[1], /KVS\.Set\?key="priceshift"&value="/);
     const values = calls.map(kvsValue);
     assert.ok(values.every(v => v.startsWith('[1,') && !v.includes('{')), values.join(' | '));
-    assert.equal(values[1], "[1,'fi',24,7.45,5.68,['Vaja eli \\'Liiteri\\'','-','-'],3,24,0,1101,331,7,22,0,127,null,null]");
+    assert.equal(values[1], "[1,'fi',24,7.45,5.68,['Vaja eli \\'Liiteri\\'','-','-'],3,24,0,1101,331,7,22,0,127,null,null,'EUR']");
 
     //Kirjoitetaan arvot laitteelle kuten selain tekee ja pyydetään skriptiä lataamaan ne
     sim.kvs.set('priceshift-1', values[0]);
@@ -401,7 +401,7 @@ describe('asetussivu: asetusten enimmäispituus (Shellyn raja 253 tavua per arvo
   test('skriptin lähettämien asetusten avaimet ovat aina tallennusjärjestyksessä', () => {
     const INST = ['en', 'mode', 'm0', 'm1', 'm2', 'b', 'e', 'o', 'f', 'fc', 'i', 'm', 'oc', 'q'];
     const M2 = ['p', 'c', 'l', 's', 'm', 'ps', 'pe', 'ps2', 'pe2', 'c2', 's2'];
-    const COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de', 'th', 'wd', 'dw', 'nw'];
+    const COMMON = ['g', 'vat', 'day', 'night', 'names', 'cnt', 'hist', 'tt', 'ss', 'se', 'ds', 'de', 'th', 'wd', 'dw', 'nw', 'cur'];
     const check = (sim, what) => {
       const st = sim.status(0);
       assert.deepEqual(Object.keys(st.ci), INST, what);

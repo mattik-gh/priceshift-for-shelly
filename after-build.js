@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.0.0 - electricity price control for Shelly
+ * PriceShift 11.1.0 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -31,6 +31,7 @@ const PROXY_VARIANTS = ['nordpool', 'entso', 'energycharts'];
  * v11: code of one proxy variant from the common source: lines between //#<variant> and //#end are kept
  * for that variant only, the lines of the other variants are left out (the marker lines too)
  * v11: a block can be for several variants: //#nordpool,energycharts
+ * v11.1: the last line is //end as in the other scripts
  *
  * @param {string} code source (src/proxy/proxy.js)
  * @param {string} name variant (nordpool, entso, energycharts)
@@ -63,7 +64,22 @@ function variant(code, name) {
   if (block) {
     throw new Error('variant(): //#' + block + ' without //#end');
   }
-  return out.join('\n');
+  return out.join('\n').trimEnd() + '\n//end';
+}
+
+/**
+ * v11.1: published price proxy of a source: its variant (see variant), the code part compacted like in the add-ons
+ * (see PROXY_CODE_MARKER) and the build id. variant ends with //end, which is added again after the compacting
+ *
+ * @param {string} code source of the proxies (src/proxy/proxy.js)
+ * @param {string} name source of the prices (see PROXY_VARIANTS)
+ */
+function proxyBuild(code, name) {
+  code = variant(code, name).slice(0, -'//end'.length);
+  if (!PROXY_CODE_MARKER.test(code)) {
+    throw new Error('after-build: proxy-' + name + ': no // CODE heading after the settings');
+  }
+  return stampBuild(compactAddon('proxy-' + name, code, PROXY_CODE_MARKER).trimEnd() + '\n//end');
 }
 
 /**
@@ -146,6 +162,13 @@ async function proxyPackage() {
 const CODE_MARKER = /^\/{3} (Code|Koodi) - [^\n]*\n\/{5,}\n/m;
 
 /**
+ * v11.1: end of the settings in a price proxy: the heading "// CODE" between two lines of dashes. Compacted like an add-on
+ * (see compactAddon): the settings and their comments stay, the code below is on one line without comments. The script
+ * engine of a Shelly reads the code as text when running it, so comments and whitespace inside loops cost time
+ */
+const PROXY_CODE_MARKER = /^\/\/-{10,}\n\/\/ CODE\n\/\/-{10,}\n/m;
+
+/**
  * v11: compacts the code part of an add-on (below CODE_MARKER): comments and whitespace are removed and the code is on
  * one line. Names are not shortened and the code is not changed otherwise (the add-on uses names of the main script,
  * and its top-level names must not collide with the shortened names of the main script). An add-on without the marker
@@ -153,9 +176,10 @@ const CODE_MARKER = /^\/{3} (Code|Koodi) - [^\n]*\n\/{5,}\n/m;
  *
  * @param {string} file name of the add-on (for errors)
  * @param {string} data source of the add-on
+ * @param {RegExp} marker end of the settings (v11.1: PROXY_CODE_MARKER for the price proxies)
  */
-function compactAddon(file, data) {
-  const m = data.match(CODE_MARKER);
+function compactAddon(file, data, marker = CODE_MARKER) {
+  const m = data.match(marker);
   if (!m) {
     return data;
   }
@@ -286,6 +310,23 @@ const run = async () => {
   //Main code with the placeholder: each add-on build gets its own id
   let mainCode = (await fs.readFile(filePath)).toString();
 
+  //currency: the add-on versions have the settings page without the hints (see noHints in shelly-builder.js)
+  let addonCode = mainCode;
+  for (const [file, noHint] of [['tab-config.html', 'tab-config.nohint.html'], ['en-config.js', 'en-config.nohint.js']]) {
+    const page = (await fs.readFile('./dist/statics/' + file)).toString();
+    if (addonCode.split(page).length !== 2) {
+      throw new Error('after-build: ' + file + ' not found once in the main code');
+    }
+    addonCode = addonCode.replace(page, (await fs.readFile('./dist/statics/' + noHint)).toString());
+  }
+
+  //v11.1: the last line of every script is //end, so it shows that the whole script is there. In an add-on version, the
+  //main code ends with //end of main
+  if (!addonCode.endsWith('\n//end')) {
+    throw new Error('after-build: the main code does not end with //end');
+  }
+  addonCode = addonCode.slice(0, -'//end'.length) + '//end of main';
+
   //Creating all examples
   let files = await fs.readdir(SOURCE_PATH, { recursive: false });
   await fs.mkdir(ADDON_PATH, { recursive: true });
@@ -308,7 +349,7 @@ const run = async () => {
     //Replacing the main script placeholder with actualy code
     //v11: a function, so that the code is inserted as it is: with a text, replace() treats $& $' $` $$ in it as special
     //patterns (the shortened top-level name $ gave "$&&", which inserted the placeholder into the code)
-    data = data.replace('//__REPLACED_WITH_MAIN_CODE__', () => mainCode);
+    data = data.replace('//__REPLACED_WITH_MAIN_CODE__', () => addonCode).trimEnd() + '\n//end';
 
     console.log("After build file:", destPath);
 
@@ -327,7 +368,7 @@ const run = async () => {
   for (const name of PROXY_VARIANTS) {
     const file = path.join(PROXY_PATH, `proxy-${name}.js`);
     console.log("After build file:", file);
-    await fs.writeFile(file, Buffer.from(stampBuild(variant(proxy, name)), 'utf8'));
+    await fs.writeFile(file, Buffer.from(proxyBuild(proxy, name), 'utf8'));
   }
 
   //v11: proxy package for Node.js
@@ -367,4 +408,4 @@ if (require.main === module) {
   run();
 }
 
-module.exports = { variant, stampBuild, compactAddon, CODE_MARKER, BUILD_PLACEHOLDER, PROXY_VARIANTS, proxyPackage, PROXY_PACKAGE, PROXY_PACKAGE_DIR, PROXY_PACKAGE_TIME, CHECKSUM_DIRS, CHECKSUM_FILE };
+module.exports = { variant, proxyBuild, stampBuild, compactAddon, CODE_MARKER, PROXY_CODE_MARKER, BUILD_PLACEHOLDER, PROXY_VARIANTS, proxyPackage, PROXY_PACKAGE, PROXY_PACKAGE_DIR, PROXY_PACKAGE_TIME, CHECKSUM_DIRS, CHECKSUM_FILE };

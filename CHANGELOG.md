@@ -8,6 +8,25 @@ Suomeksi: [CHANGELOG.fi.md](CHANGELOG.fi.md)
 
 This file has the versions of PriceShift (11.x) and of the earlier modified version shelly-porssisahko 10.0.0. The versions of the original project (3.4.0 and earlier) are in [CHANGELOG.fi.md](CHANGELOG.fi.md#340---04112025) (in Finnish).
 
+## [11.1.0] - 2026-12-14
+
+### Added
+- **Currency**: a new common setting that sets the currency of the prices, transfer fees and price limits. The choices are EUR (default), SEK, NOK, DKK, PLN, CZK, HUF, RON and CHF. The rate is the reference rate of the European Central Bank, which the script fetches from the Frankfurter service just before the prices. The rate is also saved in the device as a fallback rate, so the prices and the control work even if the rate service does not answer. When the currency is changed on the settings page, the fees and limits of the form are converted to the new currency. The control is still calculated internally in euros, so the currency has no direct effect on it. See [Manual: Currency](docs/manual.md#currency).
+- **New status fields** `s.fx` and `c.cur`: the rate of the currency, `1` with the euro, and the selected currency. The status `r=s`, the `_` object of the add-ons and the format of the price proxy stay in euros. An add-on gets the local currency by multiplying by `_.s.fx`. See [docs/addons.md](docs/addons.md#common-status-_s).
+- **End marker**: the last line of every published script is `//end`, also in the add-on versions, the helper scripts and the price proxies. If the line is missing, the script has been cut off. See [Manual: Installation and updating](docs/manual.md#installation-and-updating).
+
+### Changed
+- **Price limits of the request `r=w`**: from -99999.99 to 99999.99 as on the settings page, before from -999.99 to 999.99. Needed in currencies where the prices are large numbers.
+- **The always on limit and the max. price limit 9999 and 99999**, also negative, are saved as the values for not in use, -999 and 999.
+- **The add-on versions have no hints on the settings page**, so that the script does not exceed the size limit set by Shelly.
+- **Price proxies**: version 11.1.0, the same as the main script. On a Shelly, the check of tomorrow's prices is always done on firmware 2.2.0 and newer, unless it has been turned off with the setting `recheck: false`, because their memory readings do not tell the real use. Before, a high reading could skip the check for good. The Nord Pool proxy parses the prices in pieces, and the device gets its turn between them. It answers price requests during the parsing with 503 and the header `Retry-After` 10 s. Before, the parsing took about 4 seconds in one go on a Shelly, and the device answered nothing else meanwhile. No other functional changes on Node.js and in Home Assistant.
+- **The code of the price proxies is compacted** like in the add-on versions: in the published files (`dist/proxy/`) the description and the settings at the start are readable as before, but the code part is compacted. The files are less than half of their earlier size. The readable source code is in the file `src/proxy/proxy.js`.
+
+### Notes on updating
+- **Do I need to update?** The new feature of the main script is support for currencies other than the euro. If you use the euro, updating from version 11.0.0 is not needed.
+- **Going back to version 11.0.0 or earlier:** if you have selected a currency other than the euro, enter the transfer fees and price limits again in euros.
+- **An own program or script that writes settings directly to the KVS memory:** the common settings have a new last value `cur`, the code of the currency, for example `EUR` or `SEK`. A value missing from the end of the list gets its default value. With another currency, the key `priceshift-ext` also has the fallback rate, and the key then exists also without a proxy address.
+
 ## [11.0.0] - 2026-12-07
 
 **PriceShift**: new name, before the modified version of shelly-porssisahko ([@mattik-gh](https://github.com/mattik-gh)). Based on version 3.4.0 of shelly-porssisahko by Jussi Isotalo. The version continues the numbering of the modified version 10.0.0.

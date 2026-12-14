@@ -119,7 +119,7 @@ if (typeof PROXY_CONFIG === "object") {
 //------------------------------------------------------------------------
 // CODE
 //------------------------------------------------------------------------
-let VERSION = "11.0.0";
+let VERSION = "11.1.0";
 
 /**
  * Supported areas (day-ahead). Don't add areas here: the time zone of an area is derived from this list,
@@ -286,6 +286,13 @@ let busy = false;
 /** Response body waiting to be parsed and its delivery day (see onResponse) */
 let body = null;
 let bodyDay = 0;
+//#nordpool
+/** v11.1: state of the parsing between the pieces (see parse), null = not in progress */
+let pq = null;
+/** v11.1: wait between the pieces of the parsing [ms]: the device gets its turn (about a third of the time).
+ *  Node.js: no wait (a piece takes under 1 ms, and other requests are answered between the pieces anyway) */
+const PARSE_GAP = typeof PROXY_CONFIG === "object" ? 0 : 100;
+//#end
 
 /** Days since 1.1.1970 (Gregorian calendar) - Date.UTC is not used */
 function dayNr(y, m, d) {
@@ -467,6 +474,16 @@ function loop() {
     //Off in the settings (recheck: false): nothing is done, rfTs stays 0
     let m = CFG.recheck === false ? -1 : (Shelly.getComponentStatus("script:" + Shelly.getCurrentScriptId()) || {}).mem_peak;
 
+    //v11.1: firmware 2.2.0 and newer collects garbage only when the memory runs out, so the peak is high without a real
+    //shortage and would skip the check for good: there the check is always done (the measured need fits). The version is
+    //read only here, so it takes no memory at rest
+    if (m > 23000) {
+      let fwv = ((Shelly.getDeviceInfo() || {}).ver || "").split(".");
+      if (fwv[0] * 100 + (fwv[1] | 0) >= 202) {
+        m = 0;
+      }
+    }
+
     if (m > 23000) {
       st.rfTs = -now;
       console.log(NAME + ": check of tomorrow's prices skipped, memory peak " + m + " B");
@@ -609,98 +626,118 @@ function failed(msg) {
  * Parses the prices of the response by searching the text (no JSON.parse - the response is about 11 kB)
  * Format: "multiIndexEntries":[{"deliveryStart":"2026-10-31T23:00:00Z","deliveryEnd":"...","entryPerArea":{"SE3":135.10}},...]
  *
- * The response is gone through in pieces of 512 characters, like the main script parses the CSV of Elering:
+ * The response is gone through in pieces of 512 characters (v11.1: 256), like the main script parses the CSV of Elering:
  * in the script engine indexOf and substring of a long text go through it from the start every time, so searching
  * the whole response for each price took about 16 s (measured on Gen 3), and the device didn't answer anything meanwhile
+ *
+ * v11.1: one piece (about 2 prices) for each call, the next one by a timer after PARSE_GAP ms: the device gets its turn
+ * between the pieces (relay, network, RPC). In one go a day took about 3.7 s on The Pill, and the device answered nothing
+ * meanwhile. The state is kept in pq between the calls (null = not started). The response stays in body until the end
  */
 function parse() {
-  let b = body;
-  let d = bodyDay;
-  body = null;
-  t0 = Date.now();
+  let r0 = Date.now();
 
   try {
-    let pos = b.indexOf('"multiIndexEntries":[');
-    let key = '"' + npArea + '":';
-    let buf = "";
-    let p = "";
-    let n = 0;
-    let first = dayStart(d, 1);
-    let sl = 0;
-    let more = true;
-    //End of the previous price as text: the next one must start at the same time (see below)
-    let prev = "";
-
-    if (pos < 0) {
-      throw new Error("no prices");
-    }
-
-    while (more) {
-      buf += b.substring(pos, pos + 512);
-      pos += 512;
-
-      //Complete entries in the piece (the rest is handled with the next piece)
-      while (true) {
-        let i = buf.indexOf('{"deliveryStart":"');
-        let e = buf.indexOf("}}", i);
-        let k = buf.indexOf("]");
-
-        if (k >= 0 && (i < 0 || k < i)) {
-          //Entries have no arrays inside, so the first ] ends the list
-          more = false;
-
-          //Empty list: not published yet (an unknown area would answer the same, but areas are checked at startup)
-          if (n === 0) {
-            throw new Error("not published yet");
-          }
-          break;
-        }
-        if (i < 0 || e < 0) {
-          if (pos >= b.length) {
-            throw new Error("invalid data");
-          }
-          break;
-        }
-
-        let j = buf.indexOf(key, i);
-        let v = Math.round(Number(buf.substring(j + key.length, e)) * 100) + 8388608;
-        let a = buf.substring(i + 18, i + 38);
-        let k2 = buf.indexOf('"deliveryEnd":"', i);
-
-        //In order and without gaps: each price starts when the previous one ends (compared as text - converting
-        //every time to a number was the slowest part of the parsing). A missing, repeated or misplaced row breaks the chain
-        //Only the first price is converted: it must start at the start of the day, and it gives the slot length
-        if (n === 0) {
-          sl = epochOf(buf.substring(k2 + 15, k2 + 35)) - epochOf(a);
-          if (epochOf(a) !== first || !(sl > 0)) {
-            throw new Error("invalid data");
-          }
-        } else if (a !== prev) {
-          throw new Error("invalid data (order)");
-        }
-        prev = buf.substring(k2 + 15, k2 + 35);
-
-        //Note: comparison x >= 0 is false if x is NaN
-        if (j < 0 || j > e || k2 < 0 || k2 > e || !(v >= 0 && v < 16777216)) {
-          throw new Error("invalid data");
-        }
-        p += String.fromCharCode(v >> 16 & 255, v >> 8 & 255, v & 255);
-        n++;
-        buf = buf.substring(e + 2);
+    if (!pq) {
+      //prev: end of the previous price as text, the next one must start at the same time (see below). ms: parsing time
+      //of the previous pieces (the waits between them not counted)
+      pq = { pos: body.indexOf('"multiIndexEntries":['), buf: "", p: "", n: 0, first: dayStart(bodyDay, 1), sl: 0, prev: "", ms: 0 };
+      if (pq.pos < 0) {
+        throw new Error("no prices");
       }
     }
+    let b = body;
+    let key = '"' + npArea + '":';
+    let buf = pq.buf + b.substring(pq.pos, pq.pos + 256);
+    let pos = pq.pos + 256;
+    let p = pq.p;
+    let n = pq.n;
+    let first = pq.first;
+    let sl = pq.sl;
+    let prev = pq.prev;
+    let more = true;
+
+    //Complete entries in the piece (the rest is handled with the next piece)
+    while (true) {
+      let i = buf.indexOf('{"deliveryStart":"');
+      let e = buf.indexOf("}}", i);
+      let k = buf.indexOf("]");
+
+      if (k >= 0 && (i < 0 || k < i)) {
+        //Entries have no arrays inside, so the first ] ends the list
+        more = false;
+
+        //Empty list: not published yet (an unknown area would answer the same, but areas are checked at startup)
+        if (n === 0) {
+          throw new Error("not published yet");
+        }
+        break;
+      }
+      if (i < 0 || e < 0) {
+        if (pos >= b.length) {
+          throw new Error("invalid data");
+        }
+        break;
+      }
+
+      let j = buf.indexOf(key, i);
+      let v = Math.round(Number(buf.substring(j + key.length, e)) * 100) + 8388608;
+      let a = buf.substring(i + 18, i + 38);
+      let k2 = buf.indexOf('"deliveryEnd":"', i);
+
+      //In order and without gaps: each price starts when the previous one ends (compared as text - converting
+      //every time to a number was the slowest part of the parsing). A missing, repeated or misplaced row breaks the chain
+      //Only the first price is converted: it must start at the start of the day, and it gives the slot length
+      if (n === 0) {
+        sl = epochOf(buf.substring(k2 + 15, k2 + 35)) - epochOf(a);
+        if (epochOf(a) !== first || !(sl > 0)) {
+          throw new Error("invalid data");
+        }
+      } else if (a !== prev) {
+        throw new Error("invalid data (order)");
+      }
+      prev = buf.substring(k2 + 15, k2 + 35);
+
+      //Note: comparison x >= 0 is false if x is NaN
+      if (j < 0 || j > e || k2 < 0 || k2 > e || !(v >= 0 && v < 16777216)) {
+        throw new Error("invalid data");
+      }
+      p += String.fromCharCode(v >> 16 & 255, v >> 8 & 255, v & 255);
+      n++;
+      //Cut after each price: searching from the start of a short text is fast, but indexOf from a later position
+      //goes through the text from the start (measured on The Pill: an offset in the text instead of cutting was 37 % slower)
+      buf = buf.substring(e + 2);
+    }
     b = null;
+
+    if (more) {
+      pq.buf = buf;
+      pq.pos = pos;
+      pq.p = p;
+      pq.n = n;
+      pq.sl = sl;
+      pq.prev = prev;
+      pq.ms += Date.now() - r0;
+      Timer.set(PARSE_GAP, false, parse);
+      return;
+    }
     buf = null;
+    let d = bodyDay;
+    body = null;
 
     //The whole delivery day (23, 24 or 25 hours): the chain ends at the start of the next day, and the count matches
     if (n < 2 || first + n * sl !== dayStart(d + 1, 1) || epochOf(prev) !== first + n * sl) {
       throw new Error("invalid data (" + n + " prices)");
     }
+    //Parsing time without the waits (see store)
+    t0 = r0 - pq.ms;
+    pq = null;
     store(d, first, sl, p);
 
   } catch (err) {
-    b = null;
-    st.parseMs = Date.now() - t0;
+    body = null;
+    st.parseMs = Date.now() - r0 + (pq ? pq.ms : 0);
+    pq = null;
     failed("" + err);
   }
 }
@@ -1171,6 +1208,17 @@ function onRequest(req, response) {
     return;
   }
 
+//#nordpool
+  //v11.1: no prices while parsing (see parse): on a Shelly the response of the source and the answer would be in the memory
+  //at the same time. The same on Node.js (short there). The main script waits for it without an error (header Retry-After)
+  if (body !== null) {
+    response.code = 503;
+    response.headers = [["Content-Type", "application/json"], ["Retry-After", "10"]];
+    response.body = '{"success":false,"error":"not_available","message":"parsing prices"}';
+    response.send();
+    return;
+  }
+//#end
   //Local day of the request (date of the start) - all its prices are needed
   let z = dayNr(Number(s.substring(0, 4)), Number(s.substring(5, 7)), Number(s.substring(8, 10)));
   let ds = dayStart(z, CFG.tz);

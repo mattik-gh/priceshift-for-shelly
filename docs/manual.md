@@ -24,7 +24,11 @@ This is the detailed manual of PriceShift. The installation, getting started and
 
 The hash must match byte for byte, so check the downloaded file (on GitHub **Download raw file**): in code copied through the clipboard the line breaks can change.
 
+**Complete script:** the last line of every script is `//end` (new in version 11.1.0). If the line is missing, the script has been cut off, and its end is missing. In the add-on versions, the main script part also ends with the line `//end of main`.
+
 **Updating from shelly-porssisahko 10.0.0:** the settings are moved to the keys of PriceShift, and the old keys are deleted (see [Where are the settings saved?](#where-are-the-settings-saved)). If you go back to 10.0.0, it starts with the default settings.
+
+**Going back to version 11.0.0 or earlier:** if you have selected a [currency](#currency) other than the euro, enter the transfer fees and price limits again in euros.
 
 **Going back to version 3.x:** PriceShift saves its settings in its own keys and does not touch the settings of version 3.x. If you go back to version 3.x, it works with the settings that were in effect at the time of the update. Changes made in PriceShift don't show in it. In the same way, changes made during version 3.x don't move over if you update to PriceShift again.
 
@@ -87,7 +91,7 @@ There can be one to four controls in parallel. This allows, for example, the con
 
 The settings page has first the settings common to all controls and below them the settings of the control selected at the top of the page. Number fields accept only characters that fit the field. A dot or a comma works as the decimal separator.
 
-**Hints:** if the name of a setting is underlined with a dotted line, it has a short hint. The hint opens when you move the mouse over the name or tap the name (on a touch screen). A red text visible next to a field is a warning, not a hint.
+**Hints:** if the name of a setting is underlined with a dotted line, it has a short hint. The hint opens when you move the mouse over the name or tap the name (on a touch screen). A red text visible next to a field is a warning, not a hint. The add-on versions have no hints on the settings page, so that the script does not exceed the size limit set by Shelly.
 
 ![Hint opened below the name of a setting](../img/hint.en.png)
 
@@ -105,10 +109,42 @@ These settings are the same for all controls.
 | Number of controls | How many controls are in use (1-4). Each control uses about 700 bytes of the device memory, even if it is not enabled, so select only the number you need. The change takes effect at once when saved. | `3`<br><br>In a new installation the default is 1. When the script is updated from version 3.x, its three controls stay in use.<br><br>A new control is created with the default settings, and it is not enabled at first. If the control has saved settings from before, they are taken into use.<br><br>An add-on set for control #2, #3 or #4 works only when the number has been raised. |
 | History length | How many history rows are kept in memory in total (0, 24, 48, 72 or 96). The rows are shared equally between the enabled controls: for example 24 rows and three controls means eight rows per control. With 0 no history is saved. | `96 rows` |
 | VAT | VAT % for the electricity price. [%] | `25.5` |
+| Currency | The currency in which the prices are shown and the transfer fees and price limits are entered (new in version 11.1.0): **EUR** (default), SEK, NOK, DKK, PLN, CZK, HUF, RON or CHF. The rate of the selected currency is shown after the selection. See [Currency](#currency). | `EUR` |
 | Transfer fees | If you want the transfer fees to be taken into account, you can enter them for the day time and other times. They are added to the prices and shown in the price chart as a part of their own. [c/kWh, incl. VAT]<br><br>Choice of the transfer product. The time-of-day transfer 07-22 is the same as in version 3.4.0, and the seasonal transfer Mon-Sat came in version 10.0.0. The other options are new in version 11. The day fee applies at these times, otherwise the other-time fee ("other times"):<br>- **Time-of-day transfer, every day 06-22**.<br>- **Time-of-day transfer, every day 07-22** (default), as in the earlier versions.<br>- **Time-of-day transfer, Mon-Fri 06-22**: the other-time fee at the weekend.<br>- **Time-of-day transfer, Mon-Fri 07-22**: the other-time fee at the weekend.<br>- **Time-of-day transfer, Mon-Fri 07-23**: the other-time fee at the weekend.<br>- **Time-of-day transfer, Mon-Fri 07-23 winter time**: the times in winter time, 08-24 in summer time.<br>- **Seasonal transfer, Mon-Fri 06-22**: only in the winter season 1 Nov - 31 Mar.<br>- **Seasonal transfer, Mon-Sat 07-22**: only in the winter season 1 Nov - 31 Mar, the other-time fee on Sundays and in the summer season.<br><br>Public holidays are not taken into account. With a single-rate tariff (the same fee all the time), select **Time-of-day transfer, every day 07-22** and enter the same fee for both. Own day and other-time fees for the other days, such as the weekend, can be set with the [transfer fee script](#transfer-fees-with-the-script). Then the transfer fees are not edited on this page, and below the fees it shows e.g. "Other days (Sat-Sun): day 3.2 c/kWh, other 2.1 c/kWh". For multi-level tariffs, see [What if my network tariff has more than two prices?](#what-if-my-network-tariff-has-more-than-two-prices)<br><br>The days and times in use are shown next to the fees. If your network company uses other days, times or another season, or keeps the times in winter time also in summer, they can be changed with the [transfer fee script](#transfer-fees-with-the-script). Other settings are shown in the selection as **Other (remote setting)**. If you select and save a ready option, it replaces the days and the times set remotely, and with the seasonal transfer the season. The remote setting can be selected again until the page is reloaded; after that it is set again with the script. | `Time-of-day transfer, every day 07-22`<br>day: `7.45` <br> other times: `5.68` |
 | Colors | The colors of the user interface (new in version 11): **Green** (as before), **Sand**, **Light**, **Dark** or **Automatic** (light or dark by the mode of the browser or the system). Light is in the style of Google Material 3 (blue-gray tones and a light blue bar), Sand warm beige and brown, Dark neutral grays as in Office and Windows.<br><br>In a new installation the default of the device is Sand. In a device updated from version 3.x or 10.0.0 it is Green as before, until you choose otherwise.<br><br>The selection is used and saved in this browser at once (not in the device). **Default of the device** (with the current setting of the device in brackets) is shown in all browsers that have no color selection of their own. When you check **make it the default of the device** and save, the selection becomes the default of the device, and the browser follows it from then on. | `Sand` |
 
 Saving the settings fetches the prices again only when the price source, the area or the proxy address changes. A change of the VAT or the transfer fees is calculated from the prices in memory.
+
+### Currency
+
+New in version 11.1.0. The price sources give the prices in euros. If a currency other than the euro is selected, the prices are shown in the selected currency, and the transfer fees and price limits are entered in it. The unit is one hundredth of the currency per kilowatt hour:
+
+| Currency | Unit |
+| --- | --- |
+| EUR | c/kWh |
+| SEK | öre/kWh |
+| NOK, DKK | øre/kWh |
+| PLN | gr/kWh |
+| CZK | hal/kWh |
+| HUF | fillér/kWh |
+| RON | bani/kWh |
+| CHF | Rp/kWh |
+
+In this manual, the unit c/kWh then means the unit of the selected currency.
+
+The currency has no direct effect on the control. The script calculates the control in euros: the transfer fees and price limits are converted to euros, and the prices are converted to the selected currency for display at the same rate. The transfer fees and price limits stay the same in the selected currency when the rate changes.
+
+**Rate:** the reference rate of the European Central Bank is used. The script fetches it from the [Frankfurter](https://frankfurter.dev) service just before the prices are fetched. If the request fails, it is retried after 5 minutes, and the previous rate is used meanwhile. The rate is shown on the settings page after the currency, for example `1 EUR = 11.2745 SEK`.
+
+**Fallback rate:** the rate is saved in the memory of the device when it has changed by more than 2 % from the previously saved one. Smaller changes don't write to the permanent memory of the device. At start, the script uses the saved rate until a new one has been fetched, so the prices and the control work even if the rate service does not answer. If there is no saved rate, for example when the currency has just been changed with the settings script, the prices are not fetched until the rate has been received.
+
+**Changing the currency:** when the currency is changed on the settings page, the transfer fees and price limits of the form are converted to the new currency at the rate of the day, so the control stays the same. The values are rounded to two decimals, so check them before saving. The browser fetches the rate directly from the Frankfurter service. If the request fails, the currency is not changed, and the page shows the message "Exchange rate not received". When the currency is changed with the settings script, the values are not converted, so enter them in the new currency at the same time.
+
+![Currency SEK: the rate after the selection and the transfer fees in öre](../img/currency.en.png)
+
+**Values for not in use:** the value -999 of the always on limit and the value 999 of the max. price limit mean that the limit is not used, and they are not converted from one currency to another. Also -9999 and -99999 as well as 9999 and 99999 are saved as these values, because in currencies where the prices are large numbers they are natural values for not in use. If you want a real limit of 999, enter for example 998.99 or 999.01.
+
+**Other interfaces:** the transfer fees and price limits given with the settings script and the request `r=w` are in the selected currency, as on the settings page. With the settings script, the currency is given as a code, for example `SEK`. A code that is not one of the currencies of the settings page is saved as the euro. The status `r=s`, the `_` object of the add-ons and the format of the price proxy always use euros.
 
 ### Price sources
 
@@ -355,7 +391,7 @@ The **Shelly WebUI** button at the end of the page opens the Shelly's own WebUI 
 
 ### Setting examples
 
-Ready examples for the most common uses. They are starting points to adjust for your own needs: suitable values depend on the appliance, the house and the consumption. The examples cover only the settings of the control. Choose the price source, area, transfer fees and Shelly outputs by your own information.
+Ready examples for the most common uses. They are starting points to adjust for your own needs: suitable values depend on the appliance, the house and the consumption. The examples cover only the settings of the control. Choose the price source, area, currency, transfer fees and Shelly outputs by your own information.
 
 The mode is **Cheapest hours** in all examples.
 
@@ -527,9 +563,9 @@ With the request, you can change the settings that make sense to adjust by the s
 | `f` | Override hours | 24 characters, one for each hour 00-23: `1` = on, `0` = off, `-` = no override |
 | `m2.c` | Hour count (cheapest hours) | Number 0-24, also decimals (e.g. `1.5`) |
 | `m2.c2` | Hour count 2 (second custom period) | Number 0-24, also decimals |
-| `m1.l` | Price limit | Number from -999.99 to 999.99 or `avg` |
-| `m2.l` | Always on limit | Number from -999.99 to 999.99 or `avg` |
-| `m2.m` | Max. price limit | Number from -999.99 to 999.99 or `avg` |
+| `m1.l` | Price limit | Number from -99999.99 to 99999.99 or `avg` |
+| `m2.l` | Always on limit | Number from -99999.99 to 99999.99 or `avg` |
+| `m2.m` | Max. price limit | Number from -99999.99 to 99999.99 or `avg` |
 | `m0.c` | State of the manual mode, see [Manual](#manual) | `1` = on, `0` = off |
 
 ```
@@ -551,6 +587,7 @@ Manual mode off:                       /script/1?r=w&i=0&m0.c=0
 * **The mode is not changed.** The state of the manual mode (`m0.c`) affects the output only when **Manual** has been selected as the mode of the control in the settings. In the same way, the hour counts and the price limits have an effect only in their own mode. The value is still always saved.
 * The values use only characters that pass in an address as such (numbers, dot, minus sign and comma). The comma is also accepted as `%2C`.
 * Each change writes to the permanent KVS memory of the device, which withstands a limited number of writes. For frequent switching (for example every few minutes) use the [manual override](#manual-override-rf), which does not write anything to the permanent memory.
+* The price limits are given in the [currency](#currency) selected in the settings, as on the settings page.
 * If the settings page is open when the settings are changed with a request, the fields of the page still show the old values. Saving from the page would write them back, so reload the page first.
 
 ### Reading the status (`r=s`)
@@ -558,6 +595,8 @@ Manual mode off:                       /script/1?r=w&i=0&m0.c=0
 Returns the state, the settings and the prices of the control in JSON format. If the control (`&i=0`...) is not given or it does not exist, the answer has only `s` and `c`. The controls are numbered from zero, so for example with two controls `i=2` returns only `s` and `c`.
 
 If you don't need the prices of the whole day, add `&p=0` (new in version 11): the field `p` is then empty (`["", ""]`), and the answer is lighter for the device. The structure of the answer stays the same, and the current price and the summary of the day are in the field `s.p`.
+
+The prices and the transfer fees and price limits of the settings are always in euros in the answer, whatever the selected [currency](#currency). Multiply them by the rate `s.fx` to get them in the selected currency.
 
 The most useful fields:
 
@@ -568,7 +607,7 @@ The most useful fields:
 | `si.fCmdTs`, `si.fCmd` | End time of the manual override in effect (0 = no override) and its state |
 | `si.chkTs` | When the control was last checked |
 | `si.oe` | An output not found in the device, or `-1` = outputs OK (new compared to version 3.4.0) |
-| `s.v` | Version of the script, for example `11.0.0`. The prices and the history are packed (see [docs/unpack.md](unpack.md)), in version 3.x arrays. |
+| `s.v` | Version of the script, for example `11.1.0`. The prices and the history are packed (see [docs/unpack.md](unpack.md)), in version 3.x arrays. |
 | `s.p[0].st`, `s.p[0].sl` | Start time of the prices of the day (Unix timestamp) and the length of one price in seconds (900 = 15 min), needed for unpacking the packed prices `p` |
 | `s.p[0].now`, `avg`, `low`, `high` | Electricity price now and the average, lowest and highest price of the day (c/kWh, VAT and transfer fee included). The values are hourly averages also with the 15 and 30-minute resolutions. `s.p[1]` is tomorrow. |
 | `s.upTs` | Start time of the script (Unix timestamp, set when the device has got the time) |
@@ -581,10 +620,11 @@ The most useful fields:
 | `s.ps` | Price source and area told by your own price proxy, e.g. `Nord Pool SE3` (new in version 11) |
 | `s.pd` | Clock of your own price proxy minus the clock of the device in seconds, from the latest packed answer of the proxy (`0` = not known, new in version 11) |
 | `s.tr` | Result of the check of the proxy address (`r=t`): `0` no check, `-1` running, number = number of prices, text = error (new in version 11) |
+| `s.fx` | Exchange rate of the currency: how many units of the selected currency one euro is. `1` = euro, `0` = the rate is not known yet, see [Currency](#currency) (new in version 11.1.0) |
 | `s.fPk`, `s.fPkTs`, `s.fPkH` | Highest memory peak of the script (in bytes) raised by a price request, the time of that request and the length of its headers. Tells whether the peak comes from the price data or from long headers |
 | `t` | Time of the device (Unix timestamp) |
 | `m` | Memory of the script in bytes: in use at rest, peak and the memory available to the script. Other running scripts on the device make the last one smaller |
-| `c`, `ci` | Common settings and the settings of the control, see [Where are the settings saved?](#where-are-the-settings-saved) |
+| `c`, `ci` | Common settings and the settings of the control, see [Where are the settings saved?](#where-are-the-settings-saved) The selected currency is in the field `c.cur` as a code, for example `EUR` or `SEK` (new in version 11.1.0) |
 | `p` | Prices of today and tomorrow packed (base64), empty with the request `&p=0`. Ready functions for unpacking to the format of version 3.4.0: [docs/unpack.md](unpack.md) |
 
 ### Other requests
@@ -683,15 +723,15 @@ The settings are saved in the KVS memory of the Shelly (Advanced -> KVS): the co
 The settings are a list of values in a fixed order, without the names of the settings. The first value of the list is the version of the format (`1`), and texts are written with single quotes:
 
 ```
-priceshift:     [1,'fi',25.5,7.45,5.68,['Varaaja','-','-'],1,24,0,1101,331,7,22,0,127,null,null]
+priceshift:     [1,'fi',25.5,7.45,5.68,['Varaaja','-','-'],1,24,0,1101,331,7,22,0,127,null,null,'']
 priceshift-1:   [1,1,2,[0],[0],[-2,4,-999,0,999,0,24,0,6,1,0],30,1,[0],0,0,0,60,0,2]
 ```
 
 | Key | Order of the values (names of the settings as in the main script, see the [settings script](../dist/tools/priceshift-kvs-config.js) and [transfer fees with the script](#transfer-fees-with-the-script)) |
 | --- | --- |
-| `priceshift` | version, `g`, `vat`, `day`, `night`, `names`, `cnt`, `hist`, `tt`, `ss`, `se`, `ds`, `de`, `th`, `wd`, `dw`, `nw` (new in version 11: `th` colors 0 = green, 1 = dark, 2 = automatic, 3 = light, 4 = sand, `wd` days of the week of the day fee, `dw` and `nw` fees of the other days) |
+| `priceshift` | version, `g`, `vat`, `day`, `night`, `names`, `cnt`, `hist`, `tt`, `ss`, `se`, `ds`, `de`, `th`, `wd`, `dw`, `nw`, `cur` (new in version 11: `th` colors 0 = green, 1 = dark, 2 = automatic, 3 = light, 4 = sand, `wd` days of the week of the day fee, `dw` and `nw` fees of the other days). `cur` is the code of the [currency](#currency), for example `EUR` or `SEK` (new in version 11.1.0). The transfer fees are saved in the selected currency |
 | `priceshift-1`... | version, `en`, `mode`, [`m0.c`], [`m1.l`], [`m2.p`, `c`, `l`, `s`, `m`, `ps`, `pe`, `ps2`, `pe2`, `c2`, `s2`], `b`, `e`, `o`, `f`, `fc`, `i`, `m`, `oc`, `q` |
-| `priceshift-ext` | version, address of your own price proxy (new in version 11, the KVS key exists only if an address has been saved), e.g. `[1,'http://192.168.1.50/script/1/prices','abcd-efgh-ijkm']`, the key of the proxy as the third value |
+| `priceshift-ext` | version, address of your own price proxy (new in version 11, the KVS key exists only if an address has been saved), e.g. `[1,'http://192.168.1.50/script/1/prices','abcd-efgh-ijkm']`, the key of the proxy as the third value. With a currency other than the euro, the fourth and fifth values are the [fallback rate](#currency) and its currency (new in version 11.1.0), e.g. `[1,'','',11.2745,'SEK']`, and the key then exists also without a proxy address |
 
 The format is compact, because the Shelly allows 253 bytes for one value and counts each double quote `"` as two. With the names of the settings as JSON text, the settings of a control did not always fit (for example with override hours in the evening). As a list, even the longest settings are about half of the limit. If a name has a double or a single quote, they are shown the other way round in the memory.
 
