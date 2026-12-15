@@ -48,7 +48,7 @@ Pörssisähkön hinta määritetään 15 minuutin jaksoissa. Ohjaus voi käyttä
 * Ei rekisteröitymistä
 * Käyttöliittymä avautuu selaimella suoraan Shellystä, ei pilvipalvelua eikä erillistä sovellusta
 * Yhdestä neljään yhtäaikaista ohjausta eri säännöillä
-* Hinnat Eleringiltä (Suomi ja Baltia), Energy-Chartsista (Euroopan hinta-alueet) tai omasta hintaproxysta, joka hakee ne Nord Poolista, ENTSO-E:stä tai Energy-Chartsista
+* Hinnat Eleringiltä (Suomi ja Baltia), Energy-Chartsista (40 Euroopan hinta-aluetta) tai omasta hintaproxysta, joka hakee ne Nord Poolista, ENTSO-E:stä tai Energy-Chartsista
 * Hinnat, siirtomaksut ja hintarajat euroina tai muussa Euroopan keskuspankin noteeraamassa valuutassa: SEK, NOK, DKK, PLN, CZK, HUF, RON tai CHF
 * Kolme ohjaustapaa: jakson halvimmat tunnit, hintaraja tai käsiohjaus
 * Ohjaus pörssin 15 minuutin hinnoilla, niiden 30 minuutin keskiarvolla tai tunnin keskiarvolla, ohjauskohtaisesti valittuna
@@ -139,7 +139,7 @@ Koodi ei mahdu käsin kopioimalla vanhan skriptin tilalle (ks. [Asennus](#asennu
 2. Tuo uusi versio kirjastosta kuten asennuksessa. Uusi skripti saa pienimmän vapaan numeron, eli yleensä saman kuin poistettu skripti, joten käyttöliittymän osoite, esimerkiksi `http://192.168.1.50/script/1`, pysyy samana. Jos numero muuttuu, päivitä osoite myös kirjanmerkkeihin ja kotiautomaatioon.
 3. Käynnistä skripti ja valitse **Run on startup** kuten asennuksen kohdissa 7 ja 9.
 
-Laiteohjelmistoissa 2.0.1–2.0.3 skriptin poisto käynnistää laitteen uudelleen, jos laitteessa on virtuaalikomponentteja. Päivitä siksi laiteohjelmisto ensin.
+Shelly laiteohjelmistot 2.0.1–2.0.3: jos laitteessa on virtuaalikomponentteja, skriptin poisto kaataa laitteen. Vika koskee minkä tahansa skriptin poistoa, eikä se johdu PriceShiftistä. Poisto onnistuu silti: laite käynnistyy uudelleen, ja skripti on sen jälkeen poistettu. Käyttöliittymä voi näyttää poiston aikana virheen. Lataa silloin sivu uudelleen, kun laite on käynnistynyt. Vika on korjattu laiteohjelmistossa 2.2.0. Versiossa 2.2.0 muuttuivat myös skriptien muistilukemat, mutta skriptin toimintaan tämä ei vaikuta, ks. [Muistin käyttö](docs/manual.fi.md#muistin-käyttö).
 
 Asetukset säilyvät päivitettäessä, myös päivitettäessä alkuperäisestä versiosta 3.x tai muokatusta versiosta shelly-porssisahko 10.0.0 PriceShiftiin. Uudet asetukset saavat oletusarvot. Päivitys versiosta 2 nollaa asetukset oletusarvoihin.
 
@@ -241,7 +241,7 @@ Ei, koska halvimmat ajat valitaan vuorokauden sisältä, eikä jakso voi ylittä
 
 ### Miksi hintatietoja ei saada?
 
-Jos tilasivulla lukee **Hintalähde ei kelpaa**, asetusten hintalähde, Energy-Chartsin alue tai oman proxyn osoite ei kelpaa, eikä hintoja haeta lainkaan. Tarkista asetukset. Omaa proxya käytettäessä tarkista myös proxyn tila, ks. [proxy/README.fi.md](proxy/README.fi.md).
+Jos tilasivulla lukee **Hintalähde ei kelpaa**, asetusten hintalähde, hinta-alue tai oman proxyn osoite ei kelpaa, eikä hintoja haeta lainkaan. Tarkista asetukset. Omaa proxya käytettäessä tarkista myös proxyn tila, ks. [proxy/README.fi.md](proxy/README.fi.md).
 
 Joskus hintalähteellä (Elering, Energy-Charts tai oma proxy) voi olla ongelmia. Skripti toimii silloin näin:
 

@@ -48,7 +48,7 @@ The spot price is set in 15-minute periods. A control can use these 15-minute pr
 * No registration
 * The user interface opens in a web browser directly from the Shelly, no cloud service or separate app
 * One to four simultaneous controls with different rules
-* Prices from Elering (Finland and the Baltic countries), Energy-Charts (European price areas) or your own price proxy, which fetches them from Nord Pool, ENTSO-E or Energy-Charts
+* Prices from Elering (Finland and the Baltic countries), Energy-Charts (40 European price areas) or your own price proxy, which fetches them from Nord Pool, ENTSO-E or Energy-Charts
 * Prices, transfer fees and price limits in euros or in another currency quoted by the European Central Bank: SEK, NOK, DKK, PLN, CZK, HUF, RON or CHF
 * Three control modes: cheapest hours, price limit or manual
 * Control by the 15-minute spot prices, their 30-minute average or their hourly average, chosen per control
@@ -139,7 +139,7 @@ The code does not fit in place of the old script when copied by hand (see [Insta
 2. Import the new version from the library as in the installation. The new script gets the lowest free number, usually the same as the deleted script, so the address of the user interface, for example `http://192.168.1.50/script/1`, stays the same. If the number changes, update the address in your bookmarks and home automation too.
 3. Start the script and select **Run on startup** as in steps 7 and 9 of the installation.
 
-In firmware 2.0.1–2.0.3, deleting a script restarts the device if the device has virtual components. So update the firmware first.
+Shelly firmware 2.0.1–2.0.3: if the device has virtual components, deleting a script crashes the device. The bug affects deleting any script, and it is not caused by PriceShift. The deletion still succeeds: the device restarts, and the script is deleted after that. The user interface may show an error during the deletion. Then reload the page when the device has restarted. The bug is fixed in firmware 2.2.0. In version 2.2.0 the memory readings of scripts also changed, but this does not affect how the script works, see [Memory usage](docs/manual.md#memory-usage).
 
 The settings are kept in an update, also when updating from the original version 3.x or from the modified version shelly-porssisahko 10.0.0 to PriceShift. New settings get their default values. An update from version 2 resets the settings to the defaults.
 
@@ -241,7 +241,7 @@ No, because the cheapest times are picked within one day, and a period can't cro
 
 ### Why are the prices not received?
 
-If the status page shows **Invalid price source**, the price source, the area of Energy-Charts or the address of your own proxy in the settings is not valid, and no prices are fetched at all. Check the settings. When using your own proxy, check also the status of the proxy, see [proxy/README.md](proxy/README.md).
+If the status page shows **Invalid price source**, the price source, the price area or the address of your own proxy in the settings is not valid, and no prices are fetched at all. Check the settings. When using your own proxy, check also the status of the proxy, see [proxy/README.md](proxy/README.md).
 
 Sometimes the price source (Elering, Energy-Charts or your own proxy) may have problems. The script then works like this:
 
