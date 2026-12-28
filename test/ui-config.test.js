@@ -27,6 +27,9 @@ const TAB_CONFIG = fs.readFileSync(path.join(__dirname, '..', 'src', 'statics', 
  * @returns apufunktiot kenttien asettamiseen ja tallennukseen
  */
 /** KVS.Set-pyynnön arvo sellaisena kuin laite sen saa */
+/** v11.1.1: tallennuksen tarkistus tiedostosta index.html sellaisenaan (num-start ... num-end) */
+const SAVE_BAD = /\/\* num-start[\s\S]*?\/\* num-end \*\//.exec(fs.readFileSync(path.join(__dirname, '..', 'src', 'statics', 'index.html'), 'utf8'))[0];
+
 const kvsValue = (call) => decodeURIComponent(call.substring(call.indexOf('&value="') + 8, call.length - 1));
 
 function configPage(state) {
@@ -34,9 +37,10 @@ function configPage(state) {
   const listeners = {};
   const calls = [];
   const alerts = [];
+  const focused = [];
 
   const el = (id) => elements[id] ?? (elements[id] = {
-    value: '0', checked: false, innerHTML: '', style: {}, dataset: {}, insertAdjacentHTML: () => { },
+    value: '0', checked: false, options: [{}], focus: () => { focused.push(id); }, innerHTML: '', style: {}, dataset: {}, insertAdjacentHTML: () => { },
     addEventListener: (type, fn) => { listeners[`${id}:${type}`] = fn; }
   });
 
@@ -81,11 +85,17 @@ function configPage(state) {
     }
   });
 
+  //v11.1.1: tallennuksen tarkistus (saveBad) tiedostosta index.html, koska tab-config.js on täynnä. Kenttien arvot sille
+  //teksteinä kuten selaimessa (testit asettavat kenttiin myös lukuja)
+  const textQs = (id) => { const e = el(id); return { value: String(e.value), options: e.options, focus: e.focus }; };
+  context.saveBad = new Function('qs', 'n', 'msg', 't', SAVE_BAD + '; return saveBad;')(textQs, context.n, (...a) => context.msg(...a), context.t);
   vm.runInContext(TAB_CONFIG, context, { filename: 'tab-config.js' });
 
   return {
     el,
     alerts,
+    focused,
+    context,
     calls,
     /** Kirjoittaa kenttään (ajaa myös syötteen suodatuksen kuten selain) */
     type(id, value) {
@@ -930,7 +940,8 @@ describe('asetussivu: 30 minuutin tarkkuus ja tuntimäärän syöttö', () => {
     //[tarkkuus, syöte, tallentuu]
     [0, '3', 3], [0, '1,5', 2], [0, '1.4', 1],
     [2, '1,5', 1.5], [2, '1,25', 1.5], [2, '1,2', 1], [2, '0,5', 0.5], [2, ',5', 0.5],
-    [1, '0,75', 0.75], [1, '1,25', 1.25], [1, '1,1', 1], [1, '1,4', 1.5], [1, '2', 2], [1, '', 0]
+    [1, '0,75', 0.75], [1, '1,25', 1.25], [1, '1,1', 1], [1, '1,4', 1.5], [1, '2', 2]
+    //v11.1.1: tyhjä kenttä ei enää tallennu nollana, vaan estää tallennuksen (ks. tallennuksen tarkistukset)
   ];
 
   for (const [q, input, expected] of rounding) {
@@ -1028,6 +1039,15 @@ describe('tilasivu: varoitus puuttuvasta lähdöstä', () => {
     vm.runInContext(TAB_STATUS, context, { filename: 'tab-status.js' });
     return elements;
   }
+
+  test('v11.1.1: ohjaus ei käytössä: teksti teeman värillä (ennen musta myös tummalla teemalla)', () => {
+    const sim = boot({ inst: { mode: 0, m0: { c: 1 } } });
+    const st = sim.status(0);
+    st.ci.en = 0;
+    const el = statusPage(st);
+    assert.match(el['s-cmd'].innerHTML, /ei ole käytössä/);
+    assert.equal(el['s-cmd'].style.color, '');
+  });
 
   test('käytössä oleva ohjaus ilman lähtöjä näyttää varoituksen', () => {
     const sim = boot({ inst: { mode: 0, m0: { c: 1 }, o: [] } });
@@ -1139,5 +1159,50 @@ describe('asetussivu: siirtotuote (v10)', () => {
     await p.save();
     const c = commonSaved(p);
     assert.deepEqual([c.tt, c.wd], [0, 128 + 62]);
+  });
+});
+
+describe('v11.1.1: tallennuksen tarkistukset', () => {
+  test('tyhjä tai keskeneräinen numerokenttä: ei tallenneta, kenttä kohdistetaan, viesti; avg ja desimaalipilkku kelpaavat', async () => {
+    const p = page({ mode: 2 });
+    p.type('m2-m', 'avg');
+    p.type('day', '4,5');
+    assert.ok(await p.save(), 'avg ja pilkku kelpaavat');
+    for (const v of ['', ' ', '-', '.', 'a', '-.']) {
+      const q = page({ mode: 2 });
+      q.el('m2-lim').value = v;
+      assert.equal(await q.save(), null, JSON.stringify(v));
+      assert.deepEqual([q.focused, q.alerts.at(-1)], [['m2-lim'], 'Tarkista arvot.'], JSON.stringify(v));
+      assert.ok(!q.calls.some(c => c.includes('KVS.Set')), 'mitään ei kirjoitettu');
+    }
+    const e = page({ mode: 2, q: 1 });
+    e.el('m2-cnt').value = '';
+    assert.equal(await e.save(), null, 'tyhjä tuntimäärä (ennen 0 h)');
+    const r = page();
+    r.el('min').value = '';
+    r.el('vat').value = '';
+    await r.save();
+    assert.deepEqual(r.focused, ['vat'], 'ensimmäinen virheellinen');
+  });
+
+  test('lomake ei vielä valmis (siirtomaksun vaihtoehdot puuttuvat, tab-config-ext.js lataamatta): ei tallenneta', async () => {
+    const p = page();
+    p.el('tt').options = [];
+    assert.equal(await p.save(), null);
+    assert.equal(p.alerts.at(-1), 'Ladataan...');
+  });
+
+  test('yksi tallennus kerrallaan: painike pois käytöstä tallennuksen ajan; epäonnistunut tallennus ei muuta sivun tilaa', async () => {
+    const p = page();
+    const c = p.context.state.c;
+    const before = JSON.stringify(c);
+    let during = null;
+    const getData = p.context.getData;
+    p.context.getData = async (url) => { during = during ?? p.el('save').disabled; return getData(url); };
+    p.type('day', '7');
+    await p.save();
+    assert.equal(during, true, 'pois käytöstä tallennuksen aikana');
+    assert.equal(p.el('save').disabled, false, 'taas käytössä');
+    assert.equal(JSON.stringify(c), before, 'sivun tila ennallaan (kopio), uusi yritys ei muunna mitään kahdesti');
   });
 });

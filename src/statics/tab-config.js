@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -270,9 +270,16 @@
    * Save settings butto click
    */
   let save = async () => {
+    //v11.1.1: not with empty number fields or before the form is complete (see saveBad in index.html), and one save at a
+    //time (a double click saved twice, and the fees of the other days were converted twice, see lc)
+    let b = qs("save");
+    if (saveBad()) {
+      return;
+    }
+    b.disabled = true;
     try {
-      /** common config */
-      let c = state.c;
+      /** common config (v11.1.1: a copy - a save that fails does not change the state, so a new try converts nothing twice) */
+      let c = Object.assign({}, state.c);
       /** instance config */
       let ci = state.ci;
       c.g = qs("g").value;
@@ -404,6 +411,7 @@
       console.error(err)
       msg(t`Virhe: ${err.message || err}`, 1);
     }
+    b.disabled = false;
   };
 
   /**

@@ -1,7 +1,7 @@
 /**
  * @license
  * 
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -217,7 +217,7 @@ const CNST = {
 let _ = {
   s: {
     /** version number */
-    v: "11.1.0",
+    v: "11.1.2",
     /** v11: new - build id: start of the SHA-256 of the built script, set by the build (identifies the exact build) */
     b: "__BUILD__",
     /** Device name */
@@ -1527,11 +1527,13 @@ function logicRunNeeded(inst) {
   //v10: compared by epoch and price resolution (before: by clock hour, which doesn't change when DST ends)
   let unit = cfg.q ? (cfg.q == 2 ? 1800 : 900) : 3600;
 
+  //v11.1.1: the run after the first m minutes only once in the hour (the previous run was before them). An add-on can keep
+  //the output on for the whole hour - before, the logic was then run again about every second
   return st.chkTs == 0
     || (Math.floor(st.chkTs / unit) !== Math.floor(epoch(now) / unit)
       || chk.getFullYear() !== now.getFullYear())
     || (st.fCmdTs > 0 && st.fCmdTs - epoch(now) < 0)
-    || (!cfg.q && st.fCmdTs == 0 && cfg.m < 60 && now.getMinutes() >= cfg.m && (st.cmd + cfg.i) == 1);
+    || (!cfg.q && st.fCmdTs == 0 && cfg.m < 60 && now.getMinutes() >= cfg.m && chk.getMinutes() < cfg.m && (st.cmd + cfg.i) == 1);
 }
 
 /**

@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -78,7 +78,8 @@
 
       //Newest first
       //v10: rows are shown in the order of the device (before: sorted by value, so rows of the same minute were in wrong order)
-      for (let row of history.reverse()) {
+      //v11.1.1: a copy reversed (before: the list itself, so every answer 503 showed the rows in the other order)
+      for (let row of history.slice().reverse()) {
         let cmd = (row >> 4) & 1;
         let data = `<tr>`;
         //v10: if clock time was not known, the row has minutes from the start of the device (a small value) instead of time

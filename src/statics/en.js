@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -24,6 +24,7 @@ TR = {
   "Ohjaus #%s": "Control #%s",
   "Sivun avaus epäonnistui - kokeile uudelleen? (%s)": "Failed to load the page - try again? (%s)",
   "Ladataan...": "Loading...",
+  "Tarkista arvot.": "Check the values.",
 
   //Control states
   "Käynnistetään": "Starting...",

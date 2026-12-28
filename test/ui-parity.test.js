@@ -270,7 +270,7 @@ describe('tilasivun hintakaavio', () => {
     //Ohjaus on omana palkkinaan pylväiden alla: yksi lohko jokaista pylvästä kohti
     const cells = [...(html.match(/<div class="gs">(.*?)<\/div>/s) || ['', ''])[1].matchAll(/<i(?: class="([^"]*)")?(?: data-t="([^"]*)")?><\/i>/g)];
     const strip = cells.map(m => (m[1] || '').split(' '));
-    const bars = [...html.matchAll(/<i class="([^"]*)" style="height:([\d.]+)%;--f:([\d.]+)%" data-t="([^"]*)"><\/i>/g)]
+    const bars = [...html.matchAll(/<i class="([^"]*)" style="height:(\d+)px;--f:(\d+)px" data-t="([^"]*)"><\/i>/g)]
       .map((m, i) => ({ on: (strip[i] || []).includes('on'), edge: (strip[i] || []).filter(c => c === 'l' || c === 'r').join(''), tip: (cells[i] || [])[2], active: m[1].split(' ').includes('a'), height: Number(m[2]), fee: Number(m[3]), title: m[4] }));
     assert.equal(strip.length, bars.length, 'ohjauspalkissa on lohko jokaiselle pylväälle');
     const rows = (elements['s-pa'].innerHTML + elements['s-pb'].innerHTML).split('<tr style=').slice(1).map(r => /&#x2714;/.test(r));
@@ -290,23 +290,34 @@ describe('tilasivun hintakaavio', () => {
 
   test('pylvään korkeus on hinta ja tumma osa siirtomaksu', () => {
     //Energia 4 c/kWh (ei ALV:a), siirto päivällä 6 ja yöllä 1 -> hinta 10 / 5, asteikko 10
+    //Korkeudet kokonaisina pikseleinä pylväsalueesta (219 px = asteikon yläreuna)
     const sim = boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 0 } }, common: { day: 6, night: 1 }, price: () => 4 });
     const { bars, scale } = chart(sim);
+    const px = (v) => Math.round(v * 219 / 10);
 
     assert.equal(scale, 10);
-    assert.equal(bars[12].height, 100, 'kello 12: 10 c/kWh asteikolla 10');
-    assert.equal(bars[12].fee, 60, 'siirron osuus 6 / 10');
-    assert.equal(bars[2].height, 50, 'kello 02: 5 c/kWh');
-    assert.equal(bars[2].fee, 20, 'siirron osuus 1 / 5');
+    assert.equal(bars[12].height, 219, 'kello 12: 10 c/kWh asteikolla 10');
+    assert.equal(bars[12].fee, px(6), 'siirto 6 / 10 pylväsalueesta');
+    assert.equal(bars[2].height, px(5), 'kello 02: 5 c/kWh');
+    assert.equal(bars[2].fee, px(1), 'siirto 1 / 10 pylväsalueesta');
     assert.equal(bars[12].title, '12:00 - ohjaus pois&#10;10.00 c/kWh (energia 4.00 + siirto 6.00)');
+  });
+
+  test('sama siirtomaksu on joka pylväässä samankorkuinen hinnasta riippumatta', () => {
+    //Ennen siirto-osa oli prosentti pylvään omasta korkeudesta ja pyöristyi pylväittäin eri tavalla (reuna heitti pikselin)
+    const sim = boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 0 } }, common: { day: 13, night: 13 }, price: (e, d) => 30 + d.getHours() * 1.37 + d.getMinutes() / 7 });
+    const { bars } = chart(sim);
+    assert.equal(bars.length, 24);
+    assert.deepEqual([...new Set(bars.map(b => b.fee))], [bars[0].fee], 'yksi siirto-osan korkeus');
+    assert.ok(bars.every(b => b.height > b.fee), 'energia siirron päällä');
   });
 
   test('negatiivinen energian hinta ei pienennä pylvästä siirtomaksun alle', () => {
     const sim = boot({ start: '2026-10-06T10:20:00', inst: { mode: 1, m1: { l: 999 } }, common: { day: 4, night: 4 }, price: (e, d) => d.getHours() === 3 ? -10 : 4 });
     const { bars } = chart(sim);
 
-    assert.equal(bars[3].height, 40, 'kello 03: pylväs on siirtomaksun korkuinen (4 / 10)');
-    assert.equal(bars[3].fee, 100, 'koko pylväs on siirtoa');
+    assert.equal(bars[3].height, Math.round(4 * 219 / 10), 'kello 03: pylväs on siirtomaksun korkuinen (4 / 10)');
+    assert.equal(bars[3].fee, bars[3].height, 'koko pylväs on siirtoa');
     assert.equal(bars[3].title, '03:00 - ohjaus päällä&#10;-6.00 c/kWh (energia -10.00 + siirto 4.00)', 'vihjeessä näkyvät lasketut hinnat');
     assert.equal(bars[3].on, true);
   });
@@ -502,7 +513,7 @@ describe('tilasivun hintakaavio', () => {
     const sim = boot({ start: '2026-10-06T16:00:00', inst: { mode: 1, m1: { l: 5 } }, price: (e, d) => d.getDate() === 6 ? 3 : 17 });
     assert.equal(chart(sim, 0).scale, 20);
     assert.equal(chart(sim, 1).scale, 20);
-    assert.equal(chart(sim, 0).bars[5].height, 15, 'tänään 3 / 20');
+    assert.equal(chart(sim, 0).bars[5].height, Math.round(3 * 219 / 20), 'tänään 3 / 20');
   });
 
   test('huomisen kaavio on tyhjä, kun hintoja ei vielä ole', () => {

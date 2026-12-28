@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -29,7 +29,8 @@
   const clear = () => {
     let c = (e) => qs(e).innerHTML = "";
     c("s-cmd");
-    qs("s-cmd").style.color = "#000";
+    //v11.1.1: the color of the theme (before: black, also on the dark theme)
+    qs("s-cmd").style.color = "";
     c("s-dn");
     c("s-now");
     c("s-mode");
@@ -52,7 +53,7 @@
     try {
       if (instChanged || state === undefined) {
         clear();
-        qs("s-cmd").innerHTML = "Ladataan...";
+        qs("s-cmd").innerHTML = t("Ladataan...");
         return;
       }
 
@@ -137,7 +138,8 @@
         clear();
         qs("s-info").innerHTML = t("Ei käytössä");
         qs("s-cmd").innerHTML = t`Ohjaus #${inst + 1} ei ole käytössä`;
-        qs("s-cmd").style.color = "000";
+        //v11.1.1: the color of the theme (before "000", an invalid value that kept the color of the previous state)
+        qs("s-cmd").style.color = "";
       }
 
       //Device name and instance

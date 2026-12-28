@@ -6,6 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 In English: [CHANGELOG.md](CHANGELOG.md) (versions 10.0.0 and 11.x)
 
+## [11.1.2] - 28.12.2026
+
+Korjauksia versioon 11.1.0. Ei uusia ominaisuuksia eikä muutoksia asetuksiin.
+
+### Korjaukset
+- **Ohjausminuutit lisäosan kanssa**: lisäosa, joka piti lähdön päällä ohjausminuuttien jälkeen, sai logiikan ajamaan noin kerran sekunnissa tunnin loppuun asti. Nyt logiikka ajetaan ohjausminuuttien jälkeen kerran, kuten on tarkoitettu. Virhe on ollut jo alkuperäisessä versiossa 3.4.0.
+- **Tyhjä numerokenttä**: tyhjä tai keskeneräinen numerokenttä tallentui arvoksi 0 tai tyhjäksi, joten esimerkiksi tyhjä maksimihinta piti lähdön pois. Nyt tallennus keskeytyy, kenttä valitaan ja sivulla näkyy "Tarkista arvot.".
+- **Tallennus kesken sivun latauksen**: asetuksia ei voi tallentaa ennen kuin sivu on latautunut kokonaan. Aiemmin siirtomaksun viikonpäivät saattoivat tyhjentyä.
+- **Tuplatallennus**: tallennus tehdään yksi kerrallaan. Aiemmin tuplanapsautus saattoi valuutan vaihdon jälkeen muuntaa muiden päivien maksut kahdesti.
+- **Historia**: historiarivien järjestys kääntyi, kun laite vastasi varattu (503) ja sivu kysyi uudelleen.
+- **Pienempiä korjauksia käyttöliittymässä**: vanhemmat selaimet näyttävät vihjeet ja muut tyylit paremmin, kaavion vihje ei enää näy tilasivun Tila-solussa, ohjauksen tilan teksti on teeman värinen myös tummalla teemalla, ja "Ladataan..." näkyy englanninkielisellä sivulla englanniksi.
+
+### Huomioitavaa päivittäessä
+- **Tarvitseeko päivittää?** Päivitys on tarpeen, jos käytät yhtä aikaa lisäosaa, tunnin keskiarvoa ja ohjausminuutteja. Muussa tapauksessa päivitys ei ole välttämätöntä, sillä muut korjaukset ovat pieniä käyttöliittymän korjauksia.
+- **Hintaproxyt**: ei muutoksia, versio pysyy 11.1.0:na.
+
 ## [11.1.0] - 14.12.2026
 
 ### Uudet ominaisuudet
@@ -76,7 +92,7 @@ In English: [CHANGELOG.md](CHANGELOG.md) (versions 10.0.0 and 11.x)
 - **Lämpötilalisäosien tilarivi**: ohjausminuutit näytetään vain, kun hintojen tarkkuus on tunnin keskihinta, koska muilla tarkkuuksilla niitä ei käytetä.
 - **Lisäosaversioiden koodi tiivistetään**: jaetuissa tiedostoissa (`dist/addons/`) alun kuvaus ja asetukset ovat ennallaan selkokielisinä, mutta lisäosan koodiosa on tiivistetty. Lisäosaversioiden tiedostot ovat 1,4–2 kt pienempiä. Kaikki muutettava on asetuksissa; luettava lähdekoodi on kansiossa `src/after-build/`.
 
-### Korjatut viat
+### Korjaukset
 - **Kellonsiirtoyöt**: yön tunteina ennen kesä- tai talviaikaan siirtymistä päivämaksun rajat ja jaksojen rajat olivat tunnin sivussa, koska skripti tunsi vain nykyisen UTC-eron. Esimerkiksi ennen talviaikaan siirtymistä klo 06 sai päivämaksun, ja oma jakso 00-06 päättyi klo 05. Lähtö saattoi siksi olla yhden jakson liian pitkään tai lyhyesti päällä. Nyt skripti tunnistaa päivän tuntien määrästä (23 tai 25) ja laskee siirron hetken EU:n säännön mukaan (klo 01:00 UTC). Tavallisiin päiviin muutos ei vaikuta.
 - Laitteessa, jossa ei ole yhtään lähtöä (esimerkiksi Shelly The Pill ilman määritettyjä oheislaitteita), lähdön ohjausta yritettiin 10 sekunnin välein loputtomasti, eikä yksikään ohjaus valmistunut. Nyt tilanne käsitellään kuten puuttuva lähtö: asetussivulla näkyy varoitus, ja ohjaukset ajetaan normaalisti.
 - Lämpötilalisäosat: jos ohjausminuutit puuttuivat hyvin vanhoista asetuksista, asetukseen kirjoitettiin tyhjä arvo. Nyt käytetään 60 minuuttia (pääskriptin oletus); toiminta on sama.
@@ -148,7 +164,7 @@ Tarkempi vertailu alkuperäiseen: [docs/vertailu-3.4.0.md](docs/vertailu-3.4.0.m
 - **Käynnistyksen lokirivi** näyttää kaapeliverkon osoitteen, jos laite on kytketty kaapelilla. Käyttämättömän yhteyden osoitetta `0.0.0.0` ei näytetä
 - **Sivu on leveämpi**, ja tilasivun otsikko "Keskiarvo" on nyt "Keskihinta"
 
-### Korjatut viat: pörssiohjaus
+### Korjaukset: pörssiohjaus
 - **Virheellinen asetus KVS-muistissa** (rikkinäinen JSON tai väärän tyyppinen arvo) pysäytti skriptin tai jätti sen pysyvästi jumiin
 - **Jakson pituus 0** aiheutti päättymättömän silmukan laitteessa ja tilasivulla
 - **Asetusten latauspyyntö** ilman kelvollista ohjauksen numeroa pysäytti skriptin. Pyyntö ilman numeroa lataa nyt kaikkien ohjausten ja yleiset asetukset
@@ -167,12 +183,12 @@ Tarkempi vertailu alkuperäiseen: [docs/vertailu-3.4.0.md](docs/vertailu-3.4.0.m
 - **Hintakatkon aikana** logiikka ajettiin ja lähdöt kirjoitettiin turhaan jokaisen epäonnistuneen haun jälkeen, myös kun tämän päivän hintoja ei ollut lainkaan ja ohjaus oli varmuustunneilla. Nyt logiikka ajetaan katkon aikana vain varmuustuntien alkaessa ja tasatunneilla
 - **Virheellinen vastaus hintahaussa** (esim. virhesivu) saattoi kaataa skriptin muistin loppumiseen
 
-### Korjatut viat: käyttöliittymä
+### Korjaukset: käyttöliittymä
 - **Asetussivu** saattoi tallennuksen jälkeen näyttää hetken kuluttua vanhat arvot, vaikka tallennus oli onnistunut, koska laite palauttaa vanhat asetukset vielä muutaman sekunnin ajan. Uusi tallennus olisi silloin kirjoittanut vanhat arvot takaisin. Nyt kentät täytetään laitteelta vasta, kun laitteella on tallennetut asetukset. Jos laitteen asetukset poikkeavat tallennetuista vielä 15 sekunnin kuluttua, kentät päivitetään laitteen arvoihin
 - **Asetusten tallennus** epäonnistui, kun asetukset olivat pitkät (virhe `length should be less than 255`). Alkuperäisessä versiossa raja ylittyi vain äärimmäisillä asetuksilla, esimerkiksi kun kaikki varmuustunnit oli valittu, kaikki tunnit pakko-ohjattu päälle ja lähtöjä oli neljä. Tämä ei ole todellinen käyttötilanne, mutta teknisesti tallennusraja tuli jo silloin vastaan. Shelly sallii arvolle 253 tavua ja laskee pituuden siitä muodosta, jossa teksti tallennetaan: UTF-8-koodattuna JSON-merkkijonona. Tavallinen merkki vie yhden tavun, esimerkiksi ä kaksi, ja lainausmerkki ja kenoviiva kaksi, koska ne tallennetaan escape-merkillä suojattuina (`\"` ja `\\`). Kyse on yleisestä tallennustavasta, ei tämän skriptin erikoistapauksesta. Kun asetukset tallennettiin nimineen JSON-tekstinä, ohjauksen asetuksissa oli 54 lainausmerkkiä, joten todellista tallennustilaa jäi alle 200 merkkiä. Uusi tallennusmuoto vie selvästi vähemmän tilaa, joten myös version 10 uudet asetukset mahtuvat tähän rajaan (ks. Muuttunut toiminta)
 - **Sivu ei auennut iPhonen Brave-selaimella** (virhe `"" is not a constructor`). Sivun koodissa oli muuttuja nimeltä `URL`, joka peitti selaimen saman nimisen toiminnon myös selaimen sivulle lisäämältä koodilta. Vika oli jo alkuperäisessä versiossa, ja se näkyi iPhonessa, kun Braven seuranta- ja mainosesto oli päällä (oletus). Tietokoneen Bravessa vikaa ei ollut
 
-### Korjatut viat: lisäosat
+### Korjaukset: lisäosat
 - `shelly-porssisahko-1-instance-no-history.js`: historia kasvoi rajatta, vaikka sen piti olla pois käytöstä
 - `shelly-porssisahko-ht-sensor-temp.js`: lämpötilan enimmäisikää verrattiin väärässä yksikössä, jolloin vanhentunutta lukemaa käytettiin. Raja on nyt 12 tuntia, kuten asetuksen nimi sanoo
 - `shelly-porssisahko-addon-temp.js`: lämpötila otettiin huomioon vain, kun ohjaus muutenkin tarkistettiin, eli tuntitarkkuudella kerran tunnissa (alkuperäisen projektin issue #39). Nyt lämpötilan muutokseen reagoidaan noin 10 sekunnissa. Rajoille on hystereesi (oletus 0,5 °C), jotta lähtö ei kytkeydy edestakaisin rajan kohdalla, ja lämpötilan takia tehtävien tarkistusten väli on vähintään 5 minuuttia. Rajat, hystereesi, vähimmäisväli ja nopean reagoinnin valinta ovat muuttujina lisäosan alussa

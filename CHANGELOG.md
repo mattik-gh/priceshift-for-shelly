@@ -8,6 +8,22 @@ Suomeksi: [CHANGELOG.fi.md](CHANGELOG.fi.md)
 
 This file has the versions of PriceShift (11.x) and of the earlier modified version shelly-porssisahko 10.0.0. The versions of the original project (3.4.0 and earlier) are in [CHANGELOG.fi.md](CHANGELOG.fi.md#340---04112025) (in Finnish).
 
+## [11.1.2] - 2026-12-28
+
+Corrections to version 11.1.0. No new features and no changes to the settings.
+
+### Fixed
+- **Control minutes with an add-on**: an add-on that kept the output on after the control minutes made the logic run about once a second until the end of the hour. Now the logic is run once after the control minutes, as intended. The bug has been there since the original version 3.4.0.
+- **Empty number field**: an empty or unfinished number field was saved as 0 or as an empty value, so for example an empty max. price kept the output off. Now the save is stopped, the field is focused and the page shows "Check the values.".
+- **Saving while the page is loading**: the settings cannot be saved before the page has loaded completely. Before, the weekdays of the transfer fee could be emptied.
+- **Double save**: only one save is done at a time. Before, a double click after a change of currency could convert the fees of the other days twice.
+- **History**: the order of the history rows was reversed when the device answered busy (503) and the page asked again.
+- **Minor fixes in the user interface**: older browsers show the hints and other styles better, the chart hint is no longer shown on the State cell of the status page, the text of the control state is in the theme color also on the dark theme, and "Loading..." is shown in English on the English page.
+
+### Notes on updating
+- **Do I need to update?** The update is needed if you use an add-on, the hour average and control minutes at the same time. Otherwise the update is optional, as the other fixes are minor user interface fixes.
+- **Price proxies**: no changes, the version stays 11.1.0.
+
 ## [11.1.0] - 2026-12-14
 
 ### Added

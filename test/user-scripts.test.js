@@ -46,6 +46,32 @@ describe('käyttäjäskriptien rajapinta', () => {
     assert.equal(sim.relays[0], true);
   });
 
+  test('v11.1.1: USER_OVERRIDE pitää lähdön päällä ohjausminuuttien jälkeen: logiikka ajetaan kerran, ei jatkuvasti', () => {
+    //Ennen: minuuttirajan jälkeen logiikka ajettiin uudelleen noin sekunnin välein, koska lähtö pysyi päällä
+    const sim = boot({
+      start: '2026-10-05T11:50:00',
+      inst: { mode: 0, m0: { c: 1 }, m: 30 },
+      user: 'let calls = 0; function USER_OVERRIDE(inst, cmd, callback) { calls++; callback(true); }'
+    });
+    sim.advanceTo('2026-10-05T12:29:00');
+    const n = sim.evaluate('calls');
+    sim.advanceTo('2026-10-05T12:59:00');
+    assert.ok(sim.evaluate('calls') - n <= 1, 'ajoja minuuttirajan jälkeen: ' + (sim.evaluate('calls') - n));
+    assert.equal(sim.relays[0], true);
+    assertAlive(sim);
+  });
+
+  test('v11.1.1: ohjausminuutit ilman lisäosaa: lähtö pois minuuttirajalla kuten ennen', () => {
+    const sim = boot({ start: '2026-10-05T11:50:00', inst: { mode: 0, m0: { c: 1 }, m: 30 } });
+    sim.advanceTo('2026-10-05T12:20:00');
+    assert.equal(sim.relays[0], true);
+    sim.advanceTo('2026-10-05T12:31:00');
+    assert.equal(sim.relays[0], false);
+    sim.advanceTo('2026-10-05T13:05:00');
+    assert.equal(sim.relays[0], true, 'seuraavan tunnin alussa taas päälle');
+    assertAlive(sim);
+  });
+
   test('v11: USER_OVERRIDE callback(-1) ohittaa ajon: lähtöön ei kosketa, ei historiariviä, seuraava ajo normaalissa tahdissa', () => {
     const sim = boot({
       start: '2026-11-07T10:00:00',

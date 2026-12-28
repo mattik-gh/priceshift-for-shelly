@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -771,7 +771,9 @@ summary {
   cursor: pointer;
 }
 
-[data-t]:hover::after {
+/* v11.1.1: only the chart (i): data-t of other elements selects a translation (for example Tila on the status page, which
+   showed the tooltip "rivi") */
+i[data-t]:hover::after {
   content: attr(data-t);
   position: absolute;
   z-index: 2;
@@ -788,7 +790,12 @@ summary {
   pointer-events: none;
 }
 
-i:nth-last-child(-n+8)[data-t]:hover::after,
+i:nth-last-child(-n+8)[data-t]:hover::after {
+  left: auto;
+  right: 0;
+}
+
+/* v11.1.1: :has() in rules of their own - a browser without it (Firefox < 121, Safari < 15.4) drops the whole rule */
 :has(>i:nth-child(30))>i:nth-last-child(-n+17)[data-t]:hover::after,
 :has(>i:nth-child(60))>i:nth-last-child(-n+34)[data-t]:hover::after {
   left: auto;

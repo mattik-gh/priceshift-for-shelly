@@ -1,6 +1,6 @@
 <!--
 /**
-* PriceShift 11.1.0 - electricity price control for Shelly
+* PriceShift 11.1.2 - electricity price control for Shelly
 * https://github.com/mattik-gh/priceshift-for-shelly
 *
 * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -151,6 +151,26 @@
       return e && e.dataset.c != e.dataset.s && e.dataset.r > 0 ? "&fx=" + e.dataset.r : "";
     };
     /* currency-end */
+
+    /* num-start (also used by the tests, see test/ui-config.test.js) */
+    /**
+     * v11.1.1: check before saving the settings (see save in tab-config.js), here as tab-config.js is full. Returns true and
+     * shows a message, if the settings can't be saved yet:
+     * - tab-config-ext.js has not yet filled the form (the options of the transfer fee and the price source - saved without
+     *   them: no days of the day fee, and the source empty)
+     * - a number field is empty or not a number ("avg" is allowed in the limits) - before, 0 or null was saved (for example an
+     *   empty maximum price kept the output off at every positive price)
+     */
+    let saveBad = () => {
+      let e = ["vat", "day", "night", "min", "m1-lim", "m2-lim", "m2-m", "m2-ps", "m2-pe", "m2-cnt", "m2-ps2", "m2-pe2", "m2-cnt2"]
+        .map(qs).find(x => x.value != "avg" && !(x.value.trim() && n(x.value) == n(x.value)));
+      if (!qs("tt").options.length || e) {
+        e && e.focus();
+        msg(e ? t("Tarkista arvot.") : t("Ladataan..."), 1);
+        return 1;
+      }
+    };
+    /* num-end */
 
     /* If true, development environment is active (http is served from localhost) */
     const DEV = window.location.origin.includes("localhost");

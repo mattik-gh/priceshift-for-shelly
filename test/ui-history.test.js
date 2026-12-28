@@ -28,8 +28,10 @@ async function historyPage(sim, inst = 0) {
     STATE_STR: new Array(14).fill(0).map((x, i) => `tila ${i}`),
     formatDateTime: (d, sec = true) => `${d.getDate()}.${d.getMonth() + 1}. ${pad(d.getHours())}:${pad(d.getMinutes())}${sec ? ':' + pad(d.getSeconds()) : ''}`,
     formatTime: (d, sec = true) => `${pad(d.getHours())}:${pad(d.getMinutes())}${sec ? ':' + pad(d.getSeconds()) : ''}`,
-    getData: async (url) => { const r = sim.get(url.replace('?', '')); return { ok: r.code === 200, code: r.code, data: r.json }; }
+    //v11.1.1: sim.busy = laite vastaa 503 (logiikka käynnissä)
+    getData: async (url) => { const r = sim.busy ? { code: 503 } : sim.get(url.replace('?', '')); return { ok: r.code === 200, code: r.code, data: r.json }; }
   });
+  elements.ctx = context;
   vm.runInContext(TAB_HISTORY, context, { filename: 'tab-history.js' });
   //Sivun päivitys on asynkroninen
   await new Promise(r => setImmediate(r));
@@ -49,6 +51,20 @@ describe('historiasivu', () => {
     assert.match(rows[0], /Ohjaus pois/);
     assert.match(rows[1], /5\.10\. 10:00/);
     assert.match(rows[1], /Ohjaus päälle/);
+  });
+
+  test('v11.1.1: vastaus 503 näyttää samat rivit samassa järjestyksessä (ennen järjestys kääntyi joka kerta)', async () => {
+    const sim = boot({ start: '2026-10-05T10:00:00', inst: { mode: 0, m0: { c: 1 } } });
+    sim.advance(3 * 60e3);
+    sim.saveConfig(0, { m0: { c: 0 } });
+    const el = await historyPage(sim);
+    const first = el['s-hist'].innerHTML;
+    assert.match(first.split('<tr>')[1], /Ohjaus pois/);
+    sim.busy = true;
+    for (let k = 0; k < 2; k++) {
+      await el.ctx.CBS[0]();
+      assert.equal(el['s-hist'].innerHTML, first, 'kierros ' + k);
+    }
   });
 
   test('saman minuutin rivit ovat tapahtumajärjestyksessä, uusin ensin', async () => {

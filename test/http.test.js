@@ -518,6 +518,17 @@ describe('värimaailma (v11)', () => {
     assert.equal(doc.documentElement.dataset.th, '4');
   });
 
+  test('v11.1.1: kaavion vihjeet vain kaavion elementeissä (i); :has()-säännöt omina sääntöinään (vanhat selaimet)', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'statics', 's.css'), 'utf8');
+    assert.match(css, /\ni\[data-t\]:hover::after \{\n  content: attr\(data-t\);/);
+    assert.ok(!/(^|\n)\[data-t\]:hover/.test(css), 'ei kaikkien data-t-elementtien vihjettä (Tila-solun käännösvalinta)');
+    //Sääntö, jossa on :has(), ei sisällä muita valitsimia: selain ilman :has()-tukea hylkää vain sen
+    for (const rule of css.match(/[^{}]*\{[^}]*\}/g).filter(r => r.includes(':has('))) {
+      const sels = rule.slice(0, rule.indexOf('{')).split(',').map(x => x.trim()).filter(Boolean);
+      assert.ok(sels.every(x => x.includes(':has(')), rule.trim().slice(0, 80));
+    }
+  });
+
   test('tyylit: värit muuttujina, tumma kahdesti (valinta 1 ja automaattinen 2 tummassa tilassa) samoilla arvoilla', () => {
     const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'statics', 's.css'), 'utf8');
     const block = (sel) => css.match(new RegExp(sel.replace(/[[\]"]/g, '\\$&') + ' \\{([^}]*)\\}'))[1].replace(/\s+/g, ' ').trim();

@@ -3,7 +3,7 @@
 
 Suomeksi: [README.fi.md](README.fi.md)
 
-> **PriceShift 11.1.0**, [@mattik-gh](https://github.com/mattik-gh)<br>
+> **PriceShift 11.1.2**, [@mattik-gh](https://github.com/mattik-gh)<br>
 > Based on the project [jisotalo/shelly-porssisahko](https://github.com/jisotalo/shelly-porssisahko) version 3.4.0, Jussi Isotalo.
 >
 > PriceShift is provided as is, without support. The original author is not responsible for its support.

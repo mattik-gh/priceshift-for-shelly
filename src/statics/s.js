@@ -1,5 +1,5 @@
 /**
- * PriceShift 11.1.0 - electricity price control for Shelly
+ * PriceShift 11.1.2 - electricity price control for Shelly
  * https://github.com/mattik-gh/priceshift-for-shelly
  *
  * Based on version 3.4.0 of shelly-porssisahko, modified by @mattik-gh.
@@ -129,6 +129,9 @@ let drawChart = (max, items, unit, m) => {
   //Not shown if the whole day is one period. If there is nothing to show, the row is left out (no empty space)
   let per = "";
   let one = items.every(x => x.g && x.g[2] == items[0].g[2]);
+  //Heights in whole pixels of the bar area (.gb: 220 px - 1 px axis line), not in % of the bar: the same transfer fee
+  //is the same height in every bar (before: % of the bar, rounded separately in each bar -> the edge varied by a pixel)
+  let k = 219 / max;
 
   items.forEach((x, i) => {
     //Note: energy is never below zero in the chart (negative price is not a cost for the user)
@@ -136,10 +139,11 @@ let drawChart = (max, items, unit, m) => {
     let p = pr(x.p);
     let e = pr(x.p - x.f);
     let f = pr(x.f);
+    let tp = Math.round(Math.max(x.f, 0) * k);
 
     //Tooltip of the bar in two rows (&#10; = line break)
     //v11: tooltips are in data-t (shown at once by CSS, also on a touch screen), not in title
-    bars += `<i class="${x.a ? "a" : ""}" style="height:${(total / max * 100).toFixed(1)}%;--f:${(total > 0 ? Math.max(x.f, 0) / total * 100 : 0).toFixed(1)}%" data-t="${x.c
+    bars += `<i class="${x.a ? "a" : ""}" style="height:${Math.max(Math.round(total * k), tp)}px;--f:${tp}px" data-t="${x.c
       ? t`${x.t} - ohjaus päällä&#10;${p} ${CU} (energia ${e} + siirto ${f})`
       : t`${x.t} - ohjaus pois&#10;${p} ${CU} (energia ${e} + siirto ${f})`}"></i>`;
 

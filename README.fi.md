@@ -3,7 +3,7 @@
 
 In English: [README.md](README.md)
 
-> **PriceShift 11.1.0**, [@mattik-gh](https://github.com/mattik-gh)<br>
+> **PriceShift 11.1.2**, [@mattik-gh](https://github.com/mattik-gh)<br>
 > Perustuu projektiin [jisotalo/shelly-porssisahko](https://github.com/jisotalo/shelly-porssisahko) versio 3.4.0, Jussi Isotalo.
 >
 > PriceShift on käytettävissä sellaisenaan (as-is), ilman tukea. Alkuperäinen tekijä ei vastaa tämän tuesta.

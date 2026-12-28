@@ -241,7 +241,9 @@ describe('muistin käytön arvio', () => {
     //28.11.2026 58 500 -> 58 800 B (muiden päivien maksut dw ja nw): suurimmalla lisäosaversiolla jää laitteen rajaan n. 0,4 kt.
     //9.12.2026 currency-kokeilu 58 800 -> 61 000 B (paikallinen valuutta ja sen vaihdon muunnos asetussivulla): lisäosaversioista jätetään pois asetussivun ohjeet (noHints), joten ne mahtuvat laitteen rajaan.
     //9.12.2026 61 000 -> 61 500 B (valuuttakokeilu: 9999 ja 99999 käyttämättöminä rajoina).
-    assert.ok(dist.length <= 61500, `skriptin koko ${dist.length} B (hälyraja 61 500 B)`);
+    //28.12.2026 61 500 -> 62 000 B (11.1.1: tallennuksen tarkistukset ja korjaukset): suurimmalla lisäosaversiolla
+    //(open-meteo-api) jää laitteen rajaan n. 0,5 kt.
+    assert.ok(dist.length <= 62000, `skriptin koko ${dist.length} B (hälyraja 62 000 B)`);
   });
 
   //v11: jokainen koottu skripti (pääskripti, lisäosaversiot, asetusskripti ja proxyt) mahtuu laitteeseen
